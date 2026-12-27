@@ -4,7 +4,7 @@
 # a duplicate instance.
 set -euo pipefail
 
-if pgrep -f '^/opt/neoagent/neoagent' >/dev/null 2>&1; then
+if pgrep -x neoagent >/dev/null 2>&1; then
   if command -v wmctrl >/dev/null 2>&1; then
     wmctrl -xa "com.neoagent.neoagent" 2>/dev/null || wmctrl -a "NeoAgent" 2>/dev/null || true
   elif command -v xdotool >/dev/null 2>&1; then
