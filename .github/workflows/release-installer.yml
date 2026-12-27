@@ -31,9 +31,7 @@ jobs:
           cache-dependency-path: installer/go.mod
 
       - name: Install WebKitGTK dev headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+        uses: ./.github/actions/setup-webkitgtk
 
       - name: Lint OS shell scripts
         run: |
@@ -105,9 +103,7 @@ jobs:
 
       - name: Install Linux WebKitGTK headers
         if: matrix.goos == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+        uses: ./.github/actions/setup-webkitgtk
 
       - name: Build native desktop binary
         working-directory: installer

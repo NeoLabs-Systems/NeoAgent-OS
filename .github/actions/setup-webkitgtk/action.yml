@@ -1,0 +1,18 @@
+name: Set up WebKitGTK
+description: >
+  Installs the headers the installer's native window needs on Linux.
+  webview_go asks pkg-config for WebKitGTK 4.0, which Ubuntu 24.04 no longer
+  ships. 4.1 has the same API (only its libsoup differs), so it is offered
+  under the old name.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update
+        sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+        dir="$(pkg-config --variable=pcfiledir webkit2gtk-4.1)"
+        sudo ln -sf "$dir/webkit2gtk-4.1.pc" "$dir/webkit2gtk-4.0.pc"
+        pkg-config --exists webkit2gtk-4.0
