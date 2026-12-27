@@ -20,6 +20,7 @@ import (
 	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/githubauth"
 	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/iso"
 	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/neoagent"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/proxmox"
 )
 
 //go:embed assets/*
@@ -34,14 +35,18 @@ type Server struct {
 	lastResult   *iso.BuildResult
 	events       []iso.ProgressEvent
 	subs         map[chan iso.ProgressEvent]struct{}
-	loginSession *neoagent.LoginSession
-	closeWin     func()
+	loginSession  *neoagent.LoginSession
+	proxmoxClient *proxmox.Client
+	pveEvents     []proxmox.UploadProgress
+	pveSubs       map[chan proxmox.UploadProgress]struct{}
+	closeWin      func()
 }
 
 func NewServer(version string) *Server {
 	return &Server{
 		version:      version,
 		subs:         make(map[chan iso.ProgressEvent]struct{}),
+		pveSubs:      make(map[chan proxmox.UploadProgress]struct{}),
 		loginSession: neoagent.NewLoginSession(),
 	}
 }
@@ -70,6 +75,9 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 	mux.HandleFunc("/api/build", s.handleBuild)
 	mux.HandleFunc("/api/build/events", s.handleBuildEvents)
 	mux.HandleFunc("/api/flash", s.handleFlash)
+	mux.HandleFunc("/api/proxmox/connect", s.handleProxmoxConnect)
+	mux.HandleFunc("/api/proxmox/upload", s.handleProxmoxUpload)
+	mux.HandleFunc("/api/proxmox/events", s.handleProxmoxEvents)
 	mux.HandleFunc("/api/finish", s.handleFinish)
 
 	srv := &http.Server{Handler: mux}
@@ -108,9 +116,6 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 
 func (s *Server) handleDefaults(w http.ResponseWriter, r *http.Request) {
 	cfg := config.Default()
-	if runtime.GOARCH == "arm64" {
-		cfg.Arch = "arm64"
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version": s.version,
 		"host_os": runtime.GOOS,
@@ -445,6 +450,149 @@ func (s *Server) handleFlash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"flashed": true, "device": req.Device})
+}
+
+func (s *Server) handleProxmoxConnect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var creds proxmox.Credentials
+	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid credentials payload"})
+		return
+	}
+	client, res, err := proxmox.Connect(r.Context(), creds)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
+		return
+	}
+	s.mu.Lock()
+	s.proxmoxClient = client
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleProxmoxUpload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ISOPath    string            `json:"iso_path"`
+		Node       string            `json:"node"`
+		ISOStore   string            `json:"iso_store"`
+		VMOptions  proxmox.VMOptions `json:"vm_options"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid upload request"})
+		return
+	}
+	s.mu.Lock()
+	client := s.proxmoxClient
+	s.pveEvents = nil
+	s.mu.Unlock()
+	if client == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "connect to Proxmox first"})
+		return
+	}
+	if strings.TrimSpace(req.ISOPath) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no ISO path provided"})
+		return
+	}
+
+	go func() {
+		s.publishPVE(proxmox.UploadProgress{Percent: 2, Message: fmt.Sprintf("Uploading %s to %s (%s)...", filepath.Base(req.ISOPath), req.Node, req.ISOStore)})
+		err := client.UploadISO(context.Background(), req.Node, req.ISOStore, req.ISOPath, func(sent, total int64) {
+			if total > 0 {
+				pct := int(float64(sent) / float64(total) * 88)
+				s.publishPVE(proxmox.UploadProgress{
+					Percent: pct,
+					Message: fmt.Sprintf("Uploading ISO: %.0f / %.0f MB", float64(sent)/(1<<20), float64(total)/(1<<20)),
+				})
+			}
+		})
+		if err != nil {
+			s.publishPVE(proxmox.UploadProgress{Percent: 0, Message: err.Error(), Error: err.Error(), Done: true})
+			return
+		}
+		if req.VMOptions.CreateVM {
+			s.publishPVE(proxmox.UploadProgress{Percent: 92, Message: fmt.Sprintf("Creating VM %d (%s) on %s...", req.VMOptions.VMID, req.VMOptions.Name, req.Node)})
+			if err := client.CreateAndStartVM(context.Background(), req.Node, req.ISOStore, filepath.Base(req.ISOPath), req.VMOptions); err != nil {
+				s.publishPVE(proxmox.UploadProgress{Percent: 92, Message: err.Error(), Error: err.Error(), Done: true})
+				return
+			}
+			s.publishPVE(proxmox.UploadProgress{
+				Percent: 100,
+				Message: fmt.Sprintf("✓ Uploaded ISO and started VM %d (%s) on %s!", req.VMOptions.VMID, req.VMOptions.Name, req.Node),
+				Done:    true,
+				VMID:    req.VMOptions.VMID,
+			})
+			return
+		}
+		s.publishPVE(proxmox.UploadProgress{
+			Percent: 100,
+			Message: fmt.Sprintf("✓ Uploaded %s to %s (%s)!", filepath.Base(req.ISOPath), req.Node, req.ISOStore),
+			Done:    true,
+		})
+	}()
+
+	writeJSON(w, http.StatusAccepted, map[string]bool{"started": true})
+}
+
+func (s *Server) handleProxmoxEvents(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+
+	ch := make(chan proxmox.UploadProgress, 32)
+	s.mu.Lock()
+	history := append([]proxmox.UploadProgress(nil), s.pveEvents...)
+	s.pveSubs[ch] = struct{}{}
+	s.mu.Unlock()
+
+	defer func() {
+		s.mu.Lock()
+		delete(s.pveSubs, ch)
+		s.mu.Unlock()
+	}()
+
+	send := func(ev proxmox.UploadProgress) {
+		b, _ := json.Marshal(ev)
+		fmt.Fprintf(w, "data: %s\n\n", b)
+		flusher.Flush()
+	}
+	for _, ev := range history {
+		send(ev)
+	}
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case ev := <-ch:
+			send(ev)
+			if ev.Done {
+				return
+			}
+		}
+	}
+}
+
+func (s *Server) publishPVE(ev proxmox.UploadProgress) {
+	s.mu.Lock()
+	s.pveEvents = append(s.pveEvents, ev)
+	for ch := range s.pveSubs {
+		select {
+		case ch <- ev:
+		default:
+		}
+	}
+	s.mu.Unlock()
 }
 
 // handleFinish cleans up temporary files (and optionally the cached base ISO),

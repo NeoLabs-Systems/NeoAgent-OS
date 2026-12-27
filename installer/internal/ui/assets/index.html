@@ -80,6 +80,14 @@
   .hidden { display: none !important; }
   .creds { background: var(--bg2); border: 1px solid var(--gold); border-radius: 10px; padding: 14px; margin-top: 14px; font-size: 13px; }
   .creds code { color: var(--gold); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(6, 10, 8, .78); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50;
+  }
+  .modal {
+    width: 100%; max-width: 560px; background: var(--card); border: 1px solid var(--gold);
+    border-radius: 16px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.6); max-height: 90vh; overflow-y: auto;
+  }
 </style>
 </head>
 <body>
@@ -243,8 +251,9 @@
       <div class="log" id="build-log">Ready to build.</div>
       <div class="creds hidden" id="creds-box"></div>
 
-      <div id="done-actions" class="hidden" style="margin-top:12px; display:flex; gap:10px">
-        <button type="button" class="primary" id="btn-finish">Reveal ISO, Clean Up & Exit</button>
+      <div id="done-actions" class="hidden" style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap">
+        <button type="button" class="primary" id="btn-open-pve">Upload to Proxmox</button>
+        <button type="button" id="btn-finish">Reveal ISO, Clean Up & Exit</button>
       </div>
 
       <div id="flash-box" class="hidden" style="margin-top:18px; border-top:1px solid var(--line); padding-top:14px">
@@ -264,6 +273,63 @@
     <div class="actions">
       <button type="button" id="btn-prev">← Back</button>
       <button type="button" class="primary" id="btn-next">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Proxmox Upload Modal -->
+<div id="pve-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+      <h2 style="margin:0">Upload ISO to Proxmox</h2>
+      <button type="button" id="btn-close-pve" style="padding:6px 10px">✕</button>
+    </div>
+    <p class="hint">Sign in to your Proxmox VE server to upload the ISO directly and optionally spin up a VM.</p>
+    <div class="grid2">
+      <label class="field">Proxmox URL
+        <input type="text" id="pve_url" placeholder="https://proxmox.example.com" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </label>
+      <label class="field">Auth Method
+        <select id="pve_auth_mode">
+          <option value="password">Username & Password</option>
+          <option value="token">API Token</option>
+        </select>
+      </label>
+    </div>
+    <div id="pve-pass-fields" class="grid2">
+      <label class="field">Username<input type="text" id="pve_user" value="root@pam" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="field">Password<input type="password" id="pve_pass" placeholder="Proxmox password"></label>
+    </div>
+    <div id="pve-token-fields" class="grid2 hidden">
+      <label class="field">Token ID<input type="text" id="pve_token_id" placeholder="root@pam!ai" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="field">Token Secret<input type="password" id="pve_token_secret" placeholder="UUID secret"></label>
+    </div>
+    <button type="button" class="primary" id="btn-pve-connect">Connect to Proxmox</button>
+    <div id="pve-conn-status"></div>
+
+    <div id="pve-target-box" class="hidden" style="margin-top:16px; border-top:1px solid var(--line); padding-top:14px">
+      <div class="grid2">
+        <label class="field">Proxmox Node<select id="pve_node"></select></label>
+        <label class="field">ISO Storage<select id="pve_iso_store"></select></label>
+      </div>
+      <label class="toggle"><input type="checkbox" id="pve_create_vm" checked><div><strong>Also create & start KVM VM</strong><span>Automatically attaches the ISO, allocates a VirtIO disk, and boots the VM.</span></div></label>
+      <div id="pve-vm-fields">
+        <div class="grid2">
+          <label class="field">VM ID<input type="text" id="pve_vmid"></label>
+          <label class="field">VM Name<input type="text" id="pve_vm_name" value="neoagent-os"></label>
+        </div>
+        <div class="grid2">
+          <label class="field">Disk Storage<select id="pve_img_store"></select></label>
+          <label class="field">Network Bridge<select id="pve_bridge"></select></label>
+        </div>
+        <div class="grid2">
+          <label class="field">CPU Cores / RAM (MB)<div style="display:flex; gap:6px"><input type="text" id="pve_cores" value="4" style="width:70px"><input type="text" id="pve_mem" value="8192" style="flex:1"></div></label>
+          <label class="field">Disk Size (GB)<input type="text" id="pve_disk_gb" value="64"></label>
+        </div>
+      </div>
+      <button type="button" class="primary" id="btn-pve-upload" style="width:100%">Upload ISO to Proxmox</button>
+      <div class="progress-wrap"><div class="progress-bar" id="pve-prog-bar"></div></div>
+      <div id="pve-upload-status" style="font-size:13px"></div>
     </div>
   </div>
 </div>
@@ -556,6 +622,113 @@ $('btn-finish').onclick = async () => {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ reveal_path: builtISO, remove_cache: $('auto_cleanup').checked })
   });
+};
+
+let pveNodes = [];
+$('btn-open-pve').onclick = () => { $('pve-modal').classList.remove('hidden'); };
+$('btn-close-pve').onclick = () => { $('pve-modal').classList.add('hidden'); };
+$('pve_auth_mode').onchange = () => {
+  const isTok = $('pve_auth_mode').value === 'token';
+  $('pve-pass-fields').classList.toggle('hidden', isTok);
+  $('pve-token-fields').classList.toggle('hidden', !isTok);
+};
+$('pve_create_vm').onchange = () => {
+  $('pve-vm-fields').classList.toggle('hidden', !$('pve_create_vm').checked);
+};
+
+function populatePVENode(nodeName) {
+  const n = pveNodes.find(x => x.name === nodeName) || pveNodes[0];
+  if (!n) return;
+  const fill = (id, list) => {
+    const sel = $(id); sel.innerHTML = '';
+    (list || []).forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+  };
+  fill('pve_iso_store', n.iso_stores);
+  fill('pve_img_store', n.image_stores);
+  fill('pve_bridge', n.bridges);
+}
+$('pve_node').onchange = () => populatePVENode($('pve_node').value);
+
+$('btn-pve-connect').onclick = async () => {
+  $('pve-conn-status').className = '';
+  $('pve-conn-status').textContent = 'Connecting to Proxmox...';
+  const res = await fetch('/api/proxmox/connect', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      base_url: $('pve_url').value, auth_mode: $('pve_auth_mode').value,
+      username: $('pve_user').value, password: $('pve_pass').value,
+      token_id: $('pve_token_id').value, token_secret: $('pve_token_secret').value
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('pve-conn-status').className = 'status-err';
+    $('pve-conn-status').textContent = data.error || 'Connection failed';
+    return;
+  }
+  pveNodes = data.nodes || [];
+  const nsel = $('pve_node'); nsel.innerHTML = '';
+  pveNodes.forEach(n => {
+    const o = document.createElement('option'); o.value = n.name;
+    o.textContent = `${n.name} (${n.max_cpu} vCPU · ${n.max_mem_gb} GB RAM)`;
+    nsel.appendChild(o);
+  });
+  $('pve_vmid').value = data.next_vmid || 100;
+  $('pve_vm_name').value = $('hostname').value || 'neoagent-os';
+  if (pveNodes.length) populatePVENode(pveNodes[0].name);
+  $('pve-target-box').classList.remove('hidden');
+  $('pve-conn-status').className = 'status-ok';
+  $('pve-conn-status').textContent = `✓ Connected to ${data.base_url} (${pveNodes.length} node${pveNodes.length===1?'':'s'})`;
+};
+
+$('btn-pve-upload').onclick = async () => {
+  $('btn-pve-upload').disabled = true;
+  $('pve-upload-status').className = '';
+  $('pve-upload-status').textContent = 'Starting upload...';
+  const res = await fetch('/api/proxmox/upload', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      iso_path: builtISO, node: $('pve_node').value, iso_store: $('pve_iso_store').value,
+      vm_options: {
+        create_vm: $('pve_create_vm').checked,
+        vmid: Number($('pve_vmid').value) || 100,
+        name: $('pve_vm_name').value || 'neoagent-os',
+        image_store: $('pve_img_store').value,
+        bridge: $('pve_bridge').value,
+        cores: Number($('pve_cores').value) || 4,
+        memory_mb: Number($('pve_mem').value) || 8192,
+        disk_gb: Number($('pve_disk_gb').value) || 64,
+        start_vm: true
+      }
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('pve-upload-status').className = 'status-err';
+    $('pve-upload-status').textContent = data.error || 'Upload failed';
+    $('btn-pve-upload').disabled = false;
+    return;
+  }
+  const es = new EventSource('/api/proxmox/events');
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    if (ev.percent >= 0) $('pve-prog-bar').style.width = ev.percent + '%';
+    $('pve-upload-status').className = ev.error ? 'status-err' : 'status-ok';
+    $('pve-upload-status').textContent = ev.message;
+    if (ev.done) {
+      es.close();
+      $('btn-pve-upload').disabled = false;
+      if (!ev.error && $('auto_cleanup').checked) {
+        $('pve-upload-status').textContent = ev.message + ' Cleaning up and closing in 4s...';
+        setTimeout(() => {
+          fetch('/api/finish', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ reveal_path: '', remove_cache: true })
+          });
+        }, 4000);
+      }
+    }
+  };
 };
 
 async function refreshUSB() {
