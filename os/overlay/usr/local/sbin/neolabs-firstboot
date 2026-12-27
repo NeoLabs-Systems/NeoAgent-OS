@@ -1,0 +1,249 @@
+#!/usr/bin/env bash
+# NeoLabs OS First-Boot Provisioner
+# Reads /etc/neolabs-os/profile.env and installs the selected hardware drivers,
+# NeoLabs X11/Openbox desktop, baked NeoAgent .deb, optional toolbelt, optional
+# virtual displays, and Tailscale, then reboots cleanly into the desktop.
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+LOG_FILE="/var/log/neolabs-firstboot.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+
+echo "=== NeoLabs OS First-Boot Provisioning ==="
+
+# Defaults (overridden by /etc/neolabs-os/profile.env)
+USERNAME="neo"
+GPU_PROFILE="minimal"       # minimal | mesa | nvidia
+INSTALL_AUDIO="0"           # 0 | 1
+INSTALL_WIFI_BT="0"         # 0 | 1
+INSTALL_DOCKER="0"          # 0 | 1
+INSTALL_BROWSERS="1"        # 0 | 1
+INSTALL_MEDIA_OCR="1"       # 0 | 1
+INSTALL_DEV_STACK="1"       # 0 | 1
+INSTALL_CLI_AGENTS="0"      # 0 | 1
+INSTALL_VIRTUAL_VNC="0"     # 0 | 1
+NEOAGENT_CHANNEL="stable"   # stable | beta
+NEOAGENT_AUTO_UPDATE="1"    # 0 | 1
+WIFI_SSID=""
+WIFI_PASS=""
+TAILSCALE_AUTHKEY=""
+
+if [ -f /etc/neolabs-os/profile.env ]; then
+  # shellcheck disable=SC1091
+  . /etc/neolabs-os/profile.env
+fi
+
+USER_HOME="/home/$USERNAME"
+ARCH="$(dpkg --print-architecture)"
+
+# 1. Configure Wi-Fi if requested
+if [ -n "$WIFI_SSID" ] && [ -n "$WIFI_PASS" ]; then
+  echo "[1/9] Configuring Wi-Fi ($WIFI_SSID)..."
+  cat > /etc/netplan/60-neolabs-wifi.yaml <<EOF
+network:
+  version: 2
+  wifis:
+    all-wifi:
+      match:
+        name: "wl*"
+      dhcp4: true
+      optional: true
+      access-points:
+        "${WIFI_SSID}":
+          password: "${WIFI_PASS}"
+EOF
+  chmod 0600 /etc/netplan/60-neolabs-wifi.yaml
+  netplan apply || true
+  sleep 4
+fi
+
+# 2. Remove snapd and disable sleep targets
+echo "[2/9] Removing snapd and disabling sleep targets..."
+apt-get purge -y snapd 2>/dev/null || true
+rm -rf /snap /var/snap /var/lib/snapd /var/cache/snapd
+systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target || true
+
+# Apply kernel tuning immediately
+sysctl --system || true
+
+# 3. Update apt and install core agent CLI tools + X11 Openbox desktop
+echo "[3/9] Installing core CLI tools and NeoLabs X11 Openbox desktop..."
+apt-get update
+apt-get install -y --no-install-recommends \
+  ca-certificates curl wget gnupg git jq ripgrep fd-find tmux btop \
+  sqlite3 unzip zip rsync htop xclip xsel xdotool gnome-screenshot \
+  dbus-x11 xserver-xorg-core xserver-xorg-input-libinput xinit x11-xserver-utils \
+  openbox obconf tint2 rofi dunst picom feh pcmanfm xfce4-terminal \
+  papirus-icon-theme fonts-jetbrains-mono fonts-dejavu-core \
+  libgtk-3-0t64 libkeybinder-3.0-0 libayatana-appindicator3-1 \
+  polkitd pkexec plymouth
+
+# Install GitHub CLI (gh)
+if ! command -v gh >/dev/null 2>&1; then
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+    > /etc/apt/sources.list.d/github-cli.list
+  apt-get update && apt-get install -y --no-install-recommends gh || true
+fi
+
+# 4. Hardware profiles (GPU, Audio, Wi-Fi/BT firmware)
+echo "[4/9] Applying hardware profile (gpu=$GPU_PROFILE, audio=$INSTALL_AUDIO, wifi_bt=$INSTALL_WIFI_BT)..."
+case "$GPU_PROFILE" in
+  minimal)
+    apt-get install -y --no-install-recommends xserver-xorg-video-fbdev xserver-xorg-video-vesa || true
+    ;;
+  mesa)
+    apt-get install -y --no-install-recommends \
+      xserver-xorg-video-amdgpu xserver-xorg-video-intel xserver-xorg-video-nouveau \
+      mesa-vulkan-drivers libgl1-mesa-dri va-driver-all || true
+    ;;
+  nvidia)
+    apt-get install -y --no-install-recommends ubuntu-drivers-common || true
+    ubuntu-drivers install || true
+    ;;
+esac
+
+if [ "$INSTALL_AUDIO" = "1" ]; then
+  apt-get install -y --no-install-recommends pipewire pipewire-pulse wireplumber alsa-utils || true
+fi
+
+if [ "$INSTALL_WIFI_BT" = "1" ]; then
+  apt-get install -y --no-install-recommends linux-firmware wpasupplicant bluez || true
+fi
+
+# 5. Optional toolbelt profiles
+echo "[5/9] Installing selected toolbelt profiles..."
+if [ "$INSTALL_BROWSERS" = "1" ]; then
+  apt-get install -y --no-install-recommends chromium || \
+    apt-get install -y --no-install-recommends chromium-browser || true
+fi
+
+if [ "$INSTALL_MEDIA_OCR" = "1" ]; then
+  apt-get install -y --no-install-recommends ffmpeg imagemagick tesseract-ocr tesseract-ocr-eng || true
+fi
+
+if [ "$INSTALL_DEV_STACK" = "1" ]; then
+  apt-get install -y --no-install-recommends build-essential python3 python3-pip python3-venv golang-go nodejs npm || true
+  su - "$USERNAME" -c 'curl -LsSf https://astral.sh/uv/install.sh | sh' || true
+fi
+
+if [ "$INSTALL_DOCKER" = "1" ]; then
+  apt-get install -y --no-install-recommends docker.io docker-compose-v2 || true
+  usermod -aG docker "$USERNAME" || true
+  systemctl enable docker || true
+fi
+
+if [ "$INSTALL_CLI_AGENTS" = "1" ] && command -v npm >/dev/null 2>&1; then
+  npm install -g @anthropic-ai/claude-code @openai/codex 2>/dev/null || true
+fi
+
+if [ "$INSTALL_VIRTUAL_VNC" = "1" ]; then
+  apt-get install -y --no-install-recommends tigervnc-standalone-server novnc websockify || true
+fi
+
+# 6. Install NeoAgent Desktop App (.deb baked on ISO, or fetched from GitHub Releases)
+echo "[6/9] Installing NeoAgent Desktop App (channel=$NEOAGENT_CHANNEL)..."
+BAKED_DEB="$(find /var/cache/neolabs-os -maxdepth 1 -name 'neoagent-*.deb' 2>/dev/null | head -n 1 || true)"
+if [ -n "$BAKED_DEB" ] && [ -f "$BAKED_DEB" ]; then
+  apt-get install -y "$BAKED_DEB" || { apt-get -f install -y && apt-get install -y "$BAKED_DEB"; }
+else
+  /usr/local/bin/neolabs-neoagent-update --channel "$NEOAGENT_CHANNEL" || true
+fi
+
+if [ "$NEOAGENT_AUTO_UPDATE" = "1" ]; then
+  systemctl enable neolabs-neoagent-update.timer || true
+fi
+
+# 7. Apply NeoLabs OS branding, desktop dotfiles, and pre-seeded NeoAgent auth
+echo "[7/9] Applying NeoLabs desktop theme and user configuration..."
+BRANDING="/usr/share/neolabs-os/branding"
+
+mkdir -p \
+  "$USER_HOME/.config/openbox" \
+  "$USER_HOME/.config/tint2" \
+  "$USER_HOME/.config/rofi" \
+  "$USER_HOME/.config/dunst" \
+  "$USER_HOME/.config/picom" \
+  "$USER_HOME/.config/gtk-3.0" \
+  "$USER_HOME/.config/gtk-4.0" \
+  "$USER_HOME/.config/xfce4/terminal" \
+  "$USER_HOME/.themes/NeoLabs/openbox-3" \
+  "$USER_HOME/Workspace"
+
+[ -f "$BRANDING/openbox/rc.xml" ] && cp "$BRANDING/openbox/rc.xml" "$USER_HOME/.config/openbox/rc.xml"
+[ -f "$BRANDING/openbox/autostart" ] && cp "$BRANDING/openbox/autostart" "$USER_HOME/.config/openbox/autostart"
+[ -f "$BRANDING/openbox/menu.xml" ] && cp "$BRANDING/openbox/menu.xml" "$USER_HOME/.config/openbox/menu.xml"
+[ -f "$BRANDING/openbox/themerc" ] && cp "$BRANDING/openbox/themerc" "$USER_HOME/.themes/NeoLabs/openbox-3/themerc"
+[ -f "$BRANDING/tint2/tint2rc" ] && cp "$BRANDING/tint2/tint2rc" "$USER_HOME/.config/tint2/tint2rc"
+[ -f "$BRANDING/rofi/neolabs.rasi" ] && cp "$BRANDING/rofi/neolabs.rasi" "$USER_HOME/.config/rofi/config.rasi"
+[ -f "$BRANDING/dunst/dunstrc" ] && cp "$BRANDING/dunst/dunstrc" "$USER_HOME/.config/dunst/dunstrc"
+[ -f "$BRANDING/picom/picom.conf" ] && cp "$BRANDING/picom/picom.conf" "$USER_HOME/.config/picom/picom.conf"
+[ -f "$BRANDING/gtk/settings.ini" ] && cp "$BRANDING/gtk/settings.ini" "$USER_HOME/.config/gtk-3.0/settings.ini"
+[ -f "$BRANDING/gtk/settings.ini" ] && cp "$BRANDING/gtk/settings.ini" "$USER_HOME/.config/gtk-4.0/settings.ini"
+[ -f "$BRANDING/terminal/terminalrc" ] && cp "$BRANDING/terminal/terminalrc" "$USER_HOME/.config/xfce4/terminal/terminalrc"
+
+chmod +x "$USER_HOME/.config/openbox/autostart" 2>/dev/null || true
+
+# Auto-start X11 + Openbox on tty1 login (no display manager / login screen)
+cat > "$USER_HOME/.xinitrc" <<'EOF'
+#!/bin/sh
+export XDG_SESSION_TYPE=x11
+export GDK_BACKEND=x11
+exec dbus-launch --exit-with-session openbox-session
+EOF
+chmod +x "$USER_HOME/.xinitrc"
+
+cat > "$USER_HOME/.bash_profile" <<'EOF'
+[ -f ~/.bashrc ] && . ~/.bashrc
+if [ -z "${DISPLAY:-}" ] && [ "$(tty 2>/dev/null)" = "/dev/tty1" ]; then
+  exec startx -- -nocursor >/tmp/neolabs-xorg.log 2>&1
+fi
+EOF
+
+# Apply pre-seeded NeoAgent auth & permissions if provided by installer
+if [ -d /etc/neolabs-os/neoagent-seed ]; then
+  if [ -f /etc/neolabs-os/neoagent-seed/shared_preferences.json ]; then
+    mkdir -p "$USER_HOME/.local/share/com.neoagent.neoagent"
+    cp /etc/neolabs-os/neoagent-seed/shared_preferences.json \
+      "$USER_HOME/.local/share/com.neoagent.neoagent/shared_preferences.json"
+  fi
+  if [ -f /etc/neolabs-os/neoagent-seed/flutter_secure_storage.ini ]; then
+    mkdir -p "$USER_HOME/.config/com.neoagent.neoagent"
+    chmod 0700 "$USER_HOME/.config/com.neoagent.neoagent"
+    cp /etc/neolabs-os/neoagent-seed/flutter_secure_storage.ini \
+      "$USER_HOME/.config/com.neoagent.neoagent/flutter_secure_storage.ini"
+    chmod 0600 "$USER_HOME/.config/com.neoagent.neoagent/flutter_secure_storage.ini"
+  fi
+  # Remove temporary seed staging directory after applying
+  rm -rf /etc/neolabs-os/neoagent-seed
+fi
+
+chown -R "$USERNAME:$USERNAME" "$USER_HOME"
+
+# Brand /etc/os-release and MOTD
+if [ -f /etc/os-release ]; then
+  sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="NeoLabs OS (Ubuntu 26.04)"/' /etc/os-release
+  sed -i 's/^NAME=.*/NAME="NeoLabs OS"/' /etc/os-release
+fi
+
+# 8. Optional Tailscale join
+if [ -n "$TAILSCALE_AUTHKEY" ]; then
+  echo "[8/9] Installing and joining Tailscale..."
+  curl -fsSL https://tailscale.com/install.sh | sh || true
+  tailscale up --authkey="$TAILSCALE_AUTHKEY" --ssh || true
+fi
+
+# Strip secrets from profile.env now that provisioning is complete
+sed -i '/^WIFI_PASS=/d; /^TAILSCALE_AUTHKEY=/d' /etc/neolabs-os/profile.env 2>/dev/null || true
+
+# 9. Mark provisioned and reboot into the NeoLabs desktop
+echo "[9/9] Provisioning complete. Rebooting into NeoLabs OS..."
+mkdir -p /var/lib/neolabs-os
+date -u +"%Y-%m-%dT%H:%M:%SZ" > /var/lib/neolabs-os/provisioned
+systemctl disable neolabs-firstboot.service || true
+apt-get autoremove -y && apt-get clean
+reboot

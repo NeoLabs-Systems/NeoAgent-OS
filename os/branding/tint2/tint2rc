@@ -1,0 +1,94 @@
+# NeoLabs OS — Modern Dark Forest + Gold tint2 Panel
+#-------------------------------------
+# Backgrounds
+# Background 1: Panel bar
+rounded = 0
+border_width = 1
+border_sides = B
+background_color = #0e1511 96
+border_color = #243028 100
+
+# Background 2: Active task pill (subtle card + gold bottom underline)
+rounded = 4
+border_width = 2
+border_sides = B
+background_color = #1a2219 100
+border_color = #e1b052 100
+
+# Background 3: Default task pill
+rounded = 4
+border_width = 0
+background_color = #121a15 70
+border_color = #243028 0
+
+# Background 4: Urgent task
+rounded = 4
+border_width = 2
+border_sides = B
+background_color = #2a1815 100
+border_color = #c9705f 100
+
+#-------------------------------------
+# Panel
+panel_items = PTSC
+panel_size = 100% 34
+panel_margin = 0 0
+panel_padding = 8 4 8
+panel_background_id = 1
+wm_menu = 1
+panel_dock = 0
+panel_position = top center horizontal
+panel_layer = top
+panel_monitor = all
+strut_policy = follow_size
+autohide = 0
+
+#-------------------------------------
+# Launcher button (P) -> Rofi
+button = new
+button_text = ◈ NeoLabs
+button_font = DejaVu Sans Bold 10
+button_font_color = #e1b052 100
+button_padding = 10 2
+button_background_id = 3
+button_lclick_command = rofi -show drun
+button_rclick_command = xfce4-terminal --working-directory=$HOME/Workspace
+
+#-------------------------------------
+# Taskbar (T)
+taskbar_mode = single_desktop
+taskbar_padding = 4 2 6
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+task_maximum_size = 200 28
+task_padding = 10 2 6
+task_font = DejaVu Sans 9
+task_font_color = #aeb7a6 100
+task_active_font_color = #ecefe5 100
+task_background_id = 3
+task_active_background_id = 2
+task_urgent_background_id = 4
+task_icon = 1
+task_text = 1
+task_centered = 0
+mouse_left = toggle_iconify
+mouse_middle = close
+mouse_right = toggle
+
+#-------------------------------------
+# System Tray (S) — holds NeoAgent tray icon
+systray_padding = 6 4 8
+systray_background_id = 0
+systray_sort = ascending
+systray_icon_size = 18
+systray_icon_asb = 100 0 0
+
+#-------------------------------------
+# Clock (C)
+time1_format = %H:%M
+time1_font = JetBrains Mono Bold 10
+time2_format = %a %b %d
+time2_font = DejaVu Sans 8
+clock_font_color = #ecefe5 100
+clock_padding = 10 2
+clock_background_id = 0

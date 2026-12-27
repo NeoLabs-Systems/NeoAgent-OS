@@ -1,0 +1,15 @@
+[Unit]
+Description=NeoLabs OS First-Boot Provisioning
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/neolabs-os/provisioned
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/neolabs-firstboot
+StandardOutput=journal+console
+StandardError=journal+console
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

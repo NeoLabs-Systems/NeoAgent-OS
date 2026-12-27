@@ -1,0 +1,23 @@
+set timeout=@GRUB_TIMEOUT@
+set default=0
+
+set menu_color_normal=light-gray/black
+set menu_color_highlight=yellow/black
+
+menuentry "Install NeoLabs OS (Safe — empty disk only)" {
+    set gfxpayload=keep
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud\;s=/cdrom/neolabs/ ---
+    initrd  /casper/initrd
+}
+
+menuentry "ERASE Disk & Install NeoLabs OS (Destructive — single disk)" {
+    set gfxpayload=keep
+    linux   /casper/vmlinuz quiet autoinstall neolabs.erase=1 ds=nocloud\;s=/cdrom/neolabs/ ---
+    initrd  /casper/initrd
+}
+
+menuentry "NeoLabs OS — Rescue / Interactive Ubuntu Installer" {
+    set gfxpayload=keep
+    linux   /casper/vmlinuz ---
+    initrd  /casper/initrd
+}

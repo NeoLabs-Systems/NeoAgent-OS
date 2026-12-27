@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# NeoLabs OS diagnostic helper
+set -euo pipefail
+
+echo "=== NeoLabs OS Doctor ==="
+echo "Host:      $(hostname)"
+echo "Kernel:    $(uname -srmo)"
+echo "OS:        $(grep -m1 '^PRETTY_NAME=' /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d '"')"
+echo "Uptime:    $(uptime -p 2>/dev/null || uptime)"
+echo "IPs:       $(hostname -I 2>/dev/null || true)"
+echo "Display:   DISPLAY=${DISPLAY:-unset} XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-unset}"
+echo "NeoAgent:  $(dpkg-query -W -f='${Status} (${Version})\n' neoagent 2>/dev/null || echo 'not installed')"
+echo "xdotool:   $(command -v xdotool || echo 'missing')"
+echo "Userns:    $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo 'n/a')"
+echo "Inotify:   $(sysctl -n fs.inotify.max_user_watches 2>/dev/null || echo 'n/a')"
+echo "SSH:       $(systemctl is-active ssh 2>/dev/null || systemctl is-active sshd 2>/dev/null || echo 'unknown')"
+echo "Tailscale: $(command -v tailscale >/dev/null && tailscale status --peers=false 2>/dev/null | head -n 1 || echo 'not installed')"
+echo "Disk:      $(df -h / | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}')"
+echo "Memory:    $(free -h | awk '/^Mem:/ {print $3 " / " $2}')"

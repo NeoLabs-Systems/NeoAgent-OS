@@ -1,0 +1,79 @@
+/* NeoLabs OS — Rofi Dark Forest + Gold Theme */
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    display-drun: "Apps";
+    display-run: "Run";
+    display-window: "Windows";
+    drun-display-format: "{name}";
+    font: "DejaVu Sans 11";
+}
+
+* {
+    bg:      #0b100d;
+    bg-alt:  #121a15;
+    card:    #1a2219;
+    border:  #243028;
+    fg:      #ecefe5;
+    fg-dim:  #868f7e;
+    gold:    #e1b052;
+    background-color: transparent;
+    text-color: @fg;
+}
+
+window {
+    width: 520px;
+    background-color: @bg;
+    border: 1px solid;
+    border-color: @gold;
+    border-radius: 12px;
+    padding: 18px;
+}
+
+mainbox {
+    spacing: 12px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    background-color: @bg-alt;
+    border: 1px solid;
+    border-color: @border;
+    border-radius: 8px;
+    padding: 10px 14px;
+    spacing: 10px;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    text-color: @gold;
+    font: "DejaVu Sans Bold 11";
+}
+
+entry {
+    placeholder: "Search apps or commands...";
+    placeholder-color: @fg-dim;
+}
+
+listview {
+    lines: 8;
+    columns: 1;
+    spacing: 4px;
+    scrollbar: false;
+}
+
+element {
+    padding: 8px 12px;
+    border-radius: 8px;
+    spacing: 10px;
+}
+
+element selected.normal {
+    background-color: @card;
+    text-color: @gold;
+}
+
+element-icon {
+    size: 22px;
+}

@@ -1,0 +1,32 @@
+#!/bin/sh
+# NeoLabs OS — Openbox session autostart
+
+# Disable screen blanking / DPMS so agents never lose their display
+xset s off
+xset s noblank
+xset -dpms
+
+# Solid fallback + NeoLabs wallpaper
+xsetroot -solid "#0b100d"
+if command -v feh >/dev/null 2>&1 && [ -f /usr/share/neolabs-os/branding/wallpaper.svg ]; then
+  feh --bg-fill /usr/share/neolabs-os/branding/wallpaper.svg 2>/dev/null || true
+fi
+
+# Lightweight compositor (subtle shadows & crisp edges)
+if command -v picom >/dev/null 2>&1; then
+  picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null || true
+fi
+
+# Notifications & top panel
+if command -v dunst >/dev/null 2>&1; then
+  dunst &
+fi
+
+if command -v tint2 >/dev/null 2>&1; then
+  tint2 &
+fi
+
+# Launch NeoAgent Desktop App automatically
+if command -v neoagent >/dev/null 2>&1; then
+  (sleep 2 && neoagent >/tmp/neoagent-desktop.log 2>&1) &
+fi

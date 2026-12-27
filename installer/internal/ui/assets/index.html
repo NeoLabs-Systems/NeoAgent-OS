@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoLabs OS Installer</title>
+<style>
+  :root {
+    --bg: #0b100d; --bg2: #0e1511; --card: #121a15; --card2: #1a2219;
+    --line: #243028; --ink: #ecefe5; --ink2: #aeb7a6; --ink3: #868f7e;
+    --gold: #e1b052; --ok: #8fb08a; --rust: #c9705f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(circle at 50% 0%, #162119 0%, var(--bg) 55%);
+    color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; display: flex; justify-content: center; padding: 28px 16px 48px;
+  }
+  .shell { width: 100%; max-width: 780px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--gold);
+    display: grid; place-items: center; color: var(--gold); font-weight: 700; background: var(--card);
+  }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .04em; }
+  .sub { font-size: 12px; color: var(--ink3); }
+  .badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink2); background: var(--card); }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 18px; }
+  .step-pill {
+    font-size: 11px; text-align: center; padding: 7px 4px; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink3); cursor: pointer;
+  }
+  .step-pill.active { border-color: var(--gold); color: var(--gold); background: var(--card2); font-weight: 600; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+  }
+  h2 { margin: 0 0 6px; font-size: 18px; }
+  p.hint { margin: 0 0 18px; color: var(--ink2); font-size: 13px; line-height: 1.5; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink2); margin-bottom: 12px; }
+  input[type=text], input[type=password], select, textarea {
+    background: var(--bg2); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 9px; padding: 10px 12px; font-size: 13px; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  .toggle {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+    border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); margin-bottom: 10px; cursor: pointer;
+  }
+  .toggle input { margin-top: 2px; accent-color: var(--gold); }
+  .toggle strong { display: block; font-size: 13px; color: var(--ink); }
+  .toggle span { font-size: 12px; color: var(--ink3); }
+  .actions { display: flex; justify-content: space-between; margin-top: 22px; gap: 10px; }
+  button {
+    border: 1px solid var(--line); background: var(--card2); color: var(--ink);
+    padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.primary { background: var(--gold); color: #0b100d; border-color: var(--gold); }
+  button.danger { background: var(--rust); color: #0b100d; border-color: var(--rust); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .progress-wrap { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; height: 12px; overflow: hidden; margin: 14px 0; }
+  .progress-bar { height: 100%; width: 0%; background: var(--gold); transition: width .25s ease; }
+  .log {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink2);
+    max-height: 220px; overflow-y: auto; white-space: pre-wrap;
+  }
+  .status-ok { color: var(--ok); font-size: 13px; margin-top: 8px; }
+  .status-err { color: var(--rust); font-size: 13px; margin-top: 8px; }
+  .hidden { display: none !important; }
+  .creds { background: var(--bg2); border: 1px solid var(--gold); border-radius: 10px; padding: 14px; margin-top: 14px; font-size: 13px; }
+  .creds code { color: var(--gold); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>NEOLABS OS</h1>
+        <div class="sub">Lightweight Agent-First Linux Desktop Builder</div>
+      </div>
+    </div>
+    <div class="badge" id="ver-badge">v0.1.0</div>
+  </header>
+
+  <div class="steps" id="step-bar">
+    <div class="step-pill active" data-step="0">1. Target</div>
+    <div class="step-pill" data-step="1">2. Hardware</div>
+    <div class="step-pill" data-step="2">3. Access</div>
+    <div class="step-pill" data-step="3">4. NeoAgent</div>
+    <div class="step-pill" data-step="4">5. Toolbelt</div>
+    <div class="step-pill" data-step="5">6. Build & Flash</div>
+  </div>
+
+  <div class="card">
+    <!-- Step 0: Target & Boot Mode -->
+    <section class="pane" data-pane="0">
+      <h2>Target Architecture & Boot Mode</h2>
+      <p class="hint">Built on bleeding-edge Ubuntu 26.04.1 minimal with a custom NeoLabs X11 Openbox desktop and zero login screen.</p>
+      <div class="grid2">
+        <label class="field">Target Architecture
+          <select id="arch">
+            <option value="amd64">x86_64 (amd64 — PCs & x86 VMs)</option>
+            <option value="arm64">ARM64 (arm64 — Apple Silicon VMs & ARM PCs)</option>
+          </select>
+        </label>
+        <label class="field">Install Boot Mode
+          <select id="boot_mode">
+            <option value="unattended">Unattended Auto-Install (Recommended)</option>
+            <option value="grub_menu">GRUB Menu (30s boot selection)</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">Output Folder (leave empty for ~/NeoLabs-OS-Builds)
+        <input type="text" id="output_dir" placeholder="~/NeoLabs-OS-Builds">
+      </label>
+    </section>
+
+    <!-- Step 1: Hardware & Bloat Toggles -->
+    <section class="pane hidden" data-pane="1">
+      <h2>Hardware & Weight Toggles</h2>
+      <p class="hint">Keep VMs ultra-light by disabling unnecessary drivers, or enable full hardware support for bare-metal PCs.</p>
+      <label class="field">GPU Driver Profile
+        <select id="gpu_profile">
+          <option value="minimal">Minimal / VM (No heavy GPU drivers — smallest footprint)</option>
+          <option value="mesa">Intel / AMD Open Drivers (Mesa + VA-API)</option>
+          <option value="nvidia">NVIDIA Proprietary Drivers</option>
+        </select>
+      </label>
+      <label class="toggle"><input type="checkbox" id="install_audio"><div><strong>Audio Stack (PipeWire)</strong><span>Enable for NeoAgent live voice or media playback. Leave off for ultra-light VMs.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_wifi_bt"><div><strong>Wi-Fi & Bluetooth Firmware</strong><span>Include linux-firmware, wpasupplicant, and BlueZ for bare-metal laptops and mini PCs.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_virtual_vnc"><div><strong>Extra Virtual Displays (Xvnc + noVNC)</strong><span>Optional browser-accessible VNC & extra virtual screens alongside the main :0 desktop.</span></div></label>
+    </section>
+
+    <!-- Step 2: System & Access -->
+    <section class="pane hidden" data-pane="2">
+      <h2>System Identity, SSH & Networking</h2>
+      <p class="hint">SSH is enabled by default with a strong random password generated for this ISO, plus optional SSH keys and Tailscale.</p>
+      <div class="grid2">
+        <label class="field">Hostname<input type="text" id="hostname" value="neolabs-os"></label>
+        <label class="field">Username<input type="text" id="username" value="neo"></label>
+      </div>
+      <div class="grid2">
+        <label class="field">Pre-generated SSH Password<input type="text" id="ssh_password"></label>
+        <label class="field">GitHub Username (import SSH keys)<input type="text" id="github_user" placeholder="optional"></label>
+      </div>
+      <div class="grid2">
+        <label class="field">Timezone<input type="text" id="timezone" value="UTC"></label>
+        <label class="field">Keyboard Layout<input type="text" id="keyboard" value="us"></label>
+      </div>
+      <div class="grid2">
+        <label class="field">Wi-Fi SSID (optional)<input type="text" id="wifi_ssid" placeholder="Ethernet by default"></label>
+        <label class="field">Wi-Fi Password (optional)<input type="password" id="wifi_pass"></label>
+      </div>
+      <label class="field">Tailscale Auth Key (optional, one-time key)<input type="password" id="tailscale_authkey" placeholder="tskey-auth-..."></label>
+    </section>
+
+    <!-- Step 3: NeoAgent Integration & Direct Login -->
+    <section class="pane hidden" data-pane="3">
+      <h2>NeoAgent Desktop App & Direct Login</h2>
+      <p class="hint">The latest NeoAgent Linux desktop app (.deb) is baked into the ISO. Sign in below to pre-authenticate NeoAgent so it connects automatically on first boot (only the session token is stored, never your password).</p>
+      <div class="grid2">
+        <label class="field">Release Channel
+          <select id="neoagent_channel">
+            <option value="beta">Beta (includes latest ARM64 & desktop features)</option>
+            <option value="stable">Stable</option>
+          </select>
+        </label>
+        <label class="toggle" style="margin-top:18px"><input type="checkbox" id="neoagent_auto_update" checked><div><strong>Auto-Update NeoAgent</strong><span>Check GitHub Releases periodically.</span></div></label>
+      </div>
+      <label class="toggle"><input type="checkbox" id="neoagent_pre_grant" checked><div><strong>Pre-Grant Full Desktop Permissions</strong><span>Automatically grant Screen, Mouse & Keyboard, Workspace Files, and Commands to NeoAgent.</span></div></label>
+      <div class="grid2">
+        <label class="field">NeoAgent Server URL (optional)<input type="text" id="na_server" placeholder="https://neoagent.example.com"></label>
+        <label class="field">NeoAgent Username<input type="text" id="na_user" placeholder="username"></label>
+      </div>
+      <div class="grid2">
+        <label class="field">NeoAgent Password<input type="password" id="na_pass" placeholder="never written to ISO"></label>
+        <label class="field hidden" id="totp-wrap">2FA Code<input type="text" id="na_totp" placeholder="6-digit code"></label>
+      </div>
+      <button type="button" id="btn-na-login">Sign In & Seed Session</button>
+      <div id="na-status"></div>
+    </section>
+
+    <!-- Step 4: Agent Toolbelt -->
+    <section class="pane hidden" data-pane="4">
+      <h2>Agent Toolbelt</h2>
+      <p class="hint">Core tools (git, gh, rg, fd, jq, tmux, btop, xdotool, gnome-screenshot) are always included. Pick optional stacks:</p>
+      <label class="toggle"><input type="checkbox" id="install_browsers" checked><div><strong>Chromium Browser</strong><span>Ready for web browsing and Playwright automation (unprivileged userns enabled).</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_media_ocr" checked><div><strong>Media & OCR (ffmpeg, ImageMagick, Tesseract)</strong><span>Essential for visual/audio processing and OCR workflows.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_dev_stack" checked><div><strong>Dev Runtimes (Python + uv, Node.js, Go, build-essential)</strong><span>Standard compiler and scripting toolchains for autonomous coding.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_docker"><div><strong>Docker Engine & Compose</strong><span>Allows agents to build and run containers directly on the OS.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_cli_agents"><div><strong>Extra CLI Coding Agents (Claude Code, Codex)</strong><span>Installs popular terminal coding agents globally via npm.</span></div></label>
+    </section>
+
+    <!-- Step 5: Build & Flash -->
+    <section class="pane hidden" data-pane="5">
+      <h2>Build Hybrid ISO & Optional USB Flash</h2>
+      <p class="hint">Downloads and verifies Ubuntu 26.04.1 (cached locally), bakes NeoAgent + NeoLabs OS branding, and outputs a hybrid ISO ready for VMs or bare-metal USB installation.</p>
+      <button type="button" class="primary" id="btn-build">Build NeoLabs OS ISO</button>
+      <div class="progress-wrap"><div class="progress-bar" id="prog-bar"></div></div>
+      <div class="log" id="build-log">Ready to build.</div>
+      <div class="creds hidden" id="creds-box"></div>
+
+      <div id="flash-box" class="hidden" style="margin-top:20px; border-top:1px solid var(--line); padding-top:16px">
+        <h2 style="font-size:15px">Flash to USB Drive (Optional)</h2>
+        <div class="grid2">
+          <label class="field">External USB Drive<select id="usb-select"></select></label>
+          <label class="field">Type ERASE to confirm<input type="text" id="erase-confirm" placeholder="ERASE"></label>
+        </div>
+        <div style="display:flex; gap:10px">
+          <button type="button" id="btn-refresh-usb">Refresh Drives</button>
+          <button type="button" class="danger" id="btn-flash">Flash ISO to USB</button>
+        </div>
+        <div id="flash-status"></div>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button type="button" id="btn-prev">← Back</button>
+      <button type="button" class="primary" id="btn-next">Next →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let step = 0;
+let naSession = "";
+let builtISO = "";
+const totalSteps = 6;
+const $ = (id) => document.getElementById(id);
+
+function renderStep() {
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('hidden', Number(p.dataset.pane) !== step));
+  document.querySelectorAll('.step-pill').forEach(p => p.classList.toggle('active', Number(p.dataset.step) === step));
+  $('btn-prev').disabled = step === 0;
+  $('btn-next').classList.toggle('hidden', step === totalSteps - 1);
+}
+
+document.querySelectorAll('.step-pill').forEach(p => p.onclick = () => { step = Number(p.dataset.step); renderStep(); });
+$('btn-prev').onclick = () => { if (step > 0) { step--; renderStep(); } };
+$('btn-next').onclick = () => { if (step < totalSteps - 1) { step++; renderStep(); } };
+
+async function loadDefaults() {
+  const res = await fetch('/api/defaults').then(r => r.json());
+  $('ver-badge').textContent = res.version + ' · ' + res.host_os;
+  const c = res.config;
+  $('arch').value = c.arch;
+  $('hostname').value = c.hostname;
+  $('username').value = c.username;
+  $('ssh_password').value = c.ssh_password;
+  $('timezone').value = Intl.DateTimeFormat().resolvedOptions().timeZone || c.timezone;
+}
+
+$('btn-na-login').onclick = async () => {
+  $('na-status').className = '';
+  $('na-status').textContent = 'Signing in...';
+  const res = await fetch('/api/neoagent/login', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      server_url: $('na_server').value, username: $('na_user').value,
+      password: $('na_pass').value, totp_code: $('na_totp').value
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('na-status').className = 'status-err';
+    $('na-status').textContent = data.error || 'Login failed';
+    return;
+  }
+  if (data.requires_2fa) {
+    $('totp-wrap').classList.remove('hidden');
+    $('na-status').className = 'status-ok';
+    $('na-status').textContent = data.message;
+    return;
+  }
+  naSession = data.session_cookie;
+  $('na_server').value = data.server_url;
+  $('na_pass').value = '';
+  $('na-status').className = 'status-ok';
+  $('na-status').textContent = '✓ ' + data.message;
+};
+
+$('btn-build').onclick = async () => {
+  $('btn-build').disabled = true;
+  $('build-log').textContent = 'Starting build...\n';
+  $('creds-box').classList.add('hidden');
+  const payload = {
+    arch: $('arch').value, boot_mode: $('boot_mode').value, output_dir: $('output_dir').value,
+    gpu_profile: $('gpu_profile').value, install_audio: $('install_audio').checked,
+    install_wifi_bt: $('install_wifi_bt').checked, install_virtual_vnc: $('install_virtual_vnc').checked,
+    hostname: $('hostname').value, username: $('username').value, ssh_password: $('ssh_password').value,
+    github_user: $('github_user').value, timezone: $('timezone').value, keyboard: $('keyboard').value,
+    wifi_ssid: $('wifi_ssid').value, wifi_pass: $('wifi_pass').value, tailscale_authkey: $('tailscale_authkey').value,
+    neoagent_channel: $('neoagent_channel').value, neoagent_auto_update: $('neoagent_auto_update').checked,
+    neoagent_server_url: $('na_server').value, neoagent_username: $('na_user').value,
+    neoagent_session: naSession, neoagent_pre_grant: $('neoagent_pre_grant').checked,
+    install_browsers: $('install_browsers').checked, install_media_ocr: $('install_media_ocr').checked,
+    install_dev_stack: $('install_dev_stack').checked, install_docker: $('install_docker').checked,
+    install_cli_agents: $('install_cli_agents').checked
+  };
+  const res = await fetch('/api/build', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('build-log').textContent += 'ERROR: ' + (data.error || 'failed to start build') + '\n';
+    $('btn-build').disabled = false;
+    return;
+  }
+  const es = new EventSource('/api/build/events');
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    if (ev.percent >= 0) $('prog-bar').style.width = ev.percent + '%';
+    $('build-log').textContent += `[${ev.step}] ${ev.message}\n`;
+    $('build-log').scrollTop = $('build-log').scrollHeight;
+    if (ev.done) {
+      es.close();
+      $('btn-build').disabled = false;
+      if (!ev.error && ev.iso_path) {
+        builtISO = ev.iso_path;
+        $('creds-box').innerHTML = `<strong>Build Complete</strong><br>ISO: <code>${ev.iso_path}</code><br>SSH: <code>ssh ${payload.username}@${payload.hostname}.local</code> · Password: <code>${data.ssh_password}</code>`;
+        $('creds-box').classList.remove('hidden');
+        $('flash-box').classList.remove('hidden');
+        refreshUSB();
+      }
+    }
+  };
+};
+
+async function refreshUSB() {
+  const res = await fetch('/api/usb/drives').then(r => r.json());
+  const sel = $('usb-select');
+  sel.innerHTML = '';
+  (res.drives || []).forEach(d => {
+    const o = document.createElement('option');
+    o.value = d.device;
+    o.textContent = `${d.device} — ${d.model} (${d.size})`;
+    sel.appendChild(o);
+  });
+  if (!sel.options.length) {
+    const o = document.createElement('option');
+    o.value = ''; o.textContent = 'No external USB drives detected';
+    sel.appendChild(o);
+  }
+}
+$('btn-refresh-usb').onclick = refreshUSB;
+
+$('btn-flash').onclick = async () => {
+  $('flash-status').className = '';
+  $('flash-status').textContent = 'Flashing USB drive...';
+  const res = await fetch('/api/flash', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ iso_path: builtISO, device: $('usb-select').value, confirm: $('erase-confirm').value })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('flash-status').className = 'status-err';
+    $('flash-status').textContent = data.error || 'Flash failed';
+    return;
+  }
+  $('flash-status').className = 'status-ok';
+  $('flash-status').textContent = '✓ Flashed cleanly to ' + data.device;
+};
+
+loadDefaults();
+renderStep();
+</script>
+</body>
+</html>

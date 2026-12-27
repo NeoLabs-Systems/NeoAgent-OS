@@ -1,0 +1,8 @@
+.cache/
+dist/
+*.iso
+*.part
+*.img
+.DS_Store
+__pycache__/
+installer/neolabs-os-installer*

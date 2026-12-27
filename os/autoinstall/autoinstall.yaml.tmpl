@@ -1,0 +1,53 @@
+# NeoLabs OS — Ubuntu 26.04.1 Autoinstall Configuration
+# Placeholders (@...@) are substituted by the NeoLabs OS builder at ISO creation time.
+version: 1
+interactive-sections: []
+locale: en_US.UTF-8
+keyboard:
+  layout: "@KEYBOARD@"
+timezone: "@TIMEZONE@"
+source:
+  id: ubuntu-server
+network:
+  version: 2
+  ethernets:
+    all-en:
+      match:
+        name: "en*"
+      dhcp4: true
+      optional: true
+    all-eth:
+      match:
+        name: "eth*"
+      dhcp4: true
+      optional: true
+apt:
+  geoip: false
+  fallback: offline-install
+storage:
+  layout:
+    name: lvm
+    sizing-policy: all
+    match:
+      path: "@DISK@"
+  swap:
+    size: 0
+identity:
+  hostname: "@HOSTNAME@"
+  username: "@USERNAME@"
+  realname: "@USERNAME@"
+  password: "@PASSWORD_HASH@"
+ssh:
+  install-server: true
+  allow-pw: true
+codecs:
+  install: false
+drivers:
+  install: false
+oem:
+  install: false
+early-commands:
+  - sh /cdrom/neolabs/early.sh
+late-commands:
+  - sh /cdrom/neolabs/late.sh
+shutdown: reboot

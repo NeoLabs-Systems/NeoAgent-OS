@@ -1,0 +1,10 @@
+[Configuration]
+ColorForeground=#ecefe5
+ColorBackground=#0b100d
+ColorCursor=#e1b052
+ColorPalette=#0e1511;#c9705f;#8fb08a;#e1b052;#7aa2c4;#b48ead;#7fb4a8;#d8ddd0;#4f5a50;#df8674;#a8cca2;#f0c674;#96bce0;#cca7c7;#9ad0c4;#ecefe5
+FontName=JetBrains Mono 11
+MiscMenubarDefault=FALSE
+MiscBordersDefault=TRUE
+MiscDefaultGeometry=110x32
+ScrollingLines=10000

@@ -1,0 +1,30 @@
+[global]
+    font = DejaVu Sans 10
+    width = 340
+    height = 120
+    origin = top-right
+    offset = 16x48
+    frame_width = 1
+    frame_color = "#e1b052"
+    separator_color = "#243028"
+    corner_radius = 10
+    padding = 12
+    horizontal_padding = 14
+    icon_position = left
+    max_icon_size = 36
+
+[urgency_low]
+    background = "#121a15"
+    foreground = "#aeb7a6"
+    timeout = 5
+
+[urgency_normal]
+    background = "#121a15"
+    foreground = "#ecefe5"
+    timeout = 8
+
+[urgency_critical]
+    background = "#1a1412"
+    foreground = "#ecefe5"
+    frame_color = "#c9705f"
+    timeout = 0

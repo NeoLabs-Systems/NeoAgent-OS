@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# NeoLabs OS — NeoAgent Desktop App Auto-Updater
+# Checks NeoLabs-Systems/NeoAgent GitHub Releases for a newer .deb matching the
+# current architecture (amd64 or arm64) and selected channel (stable or beta).
+set -euo pipefail
+
+CHANNEL="stable"
+if [ -f /etc/neolabs-os/profile.env ]; then
+  # shellcheck disable=SC1091
+  . /etc/neolabs-os/profile.env
+  CHANNEL="${NEOAGENT_CHANNEL:-stable}"
+fi
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --channel)
+      CHANNEL="${2:-stable}"
+      shift 2
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+
+ARCH="$(dpkg --print-architecture)"
+INSTALLED_VER="$(dpkg-query -W -f='${Version}' neoagent 2>/dev/null || true)"
+
+API_URL="https://api.github.com/repos/NeoLabs-Systems/NeoAgent/releases/latest"
+if [ "$CHANNEL" = "beta" ]; then
+  API_URL="https://api.github.com/repos/NeoLabs-Systems/NeoAgent/releases?per_page=10"
+fi
+
+ASSET_INFO="$(python3 - "$API_URL" "$CHANNEL" "$ARCH" <<'PY'
+import json, re, sys, urllib.request
+
+url, channel, arch = sys.argv[1], sys.argv[2], sys.argv[3]
+req = urllib.request.Request(url, headers={"User-Agent": "neolabs-os-updater"})
+with urllib.request.urlopen(req, timeout=20) as resp:
+    data = json.load(resp)
+
+releases = data if isinstance(data, list) else [data]
+pattern = re.compile(rf"^neoagent-linux-{re.escape(arch)}-(.+)\.deb$")
+
+for rel in releases:
+    if rel.get("draft"):
+        continue
+    if channel == "stable" and rel.get("prerelease"):
+        continue
+    for asset in rel.get("assets", []):
+        m = pattern.match(asset.get("name", ""))
+        if m:
+            ver = m.group(1).replace("-", "~")
+            print(f"{ver}\t{asset['browser_download_url']}\t{asset['name']}")
+            sys.exit(0)
+sys.exit(1)
+PY
+)" || {
+  echo "neolabs-neoagent-update: no matching .deb found for arch=$ARCH channel=$CHANNEL" >&2
+  exit 0
+}
+
+LATEST_VER="$(printf '%s' "$ASSET_INFO" | cut -f1)"
+DOWNLOAD_URL="$(printf '%s' "$ASSET_INFO" | cut -f2)"
+ASSET_NAME="$(printf '%s' "$ASSET_INFO" | cut -f3)"
+
+if [ -n "$INSTALLED_VER" ] && dpkg --compare-versions "$INSTALLED_VER" ge "$LATEST_VER"; then
+  echo "neolabs-neoagent-update: neoagent $INSTALLED_VER is already up to date ($CHANNEL)"
+  exit 0
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+echo "neolabs-neoagent-update: downloading $ASSET_NAME..."
+curl -fsSL -o "$TMP_DIR/$ASSET_NAME" "$DOWNLOAD_URL"
+DEBIAN_FRONTEND=noninteractive apt-get install -y "$TMP_DIR/$ASSET_NAME" || {
+  DEBIAN_FRONTEND=noninteractive apt-get -f install -y
+  DEBIAN_FRONTEND=noninteractive apt-get install -y "$TMP_DIR/$ASSET_NAME"
+}
+echo "neolabs-neoagent-update: updated neoagent to $LATEST_VER"
