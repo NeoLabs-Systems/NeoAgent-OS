@@ -14,4 +14,8 @@ if pgrep -x neoagent >/dev/null 2>&1; then
   exit 0
 fi
 
+# Keep software OpenGL (llvmpipe) to 1 thread on VMs without GPU passthrough
+# so UI rendering never starves screen capture or agent workloads.
+export LP_NUM_THREADS="${LP_NUM_THREADS:-1}"
+
 exec /opt/neoagent/neoagent "$@"
