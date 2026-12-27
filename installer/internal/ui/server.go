@@ -59,6 +59,9 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 	mux.HandleFunc("/api/neoagent/qr/start", s.handleQRStart)
 	mux.HandleFunc("/api/neoagent/qr/poll", s.handleQRPoll)
 	mux.HandleFunc("/api/neoagent/open-link", s.handleOpenNeoAgentLink)
+	mux.HandleFunc("/api/neoagent/providers", s.handleAuthProviders)
+	mux.HandleFunc("/api/neoagent/oauth/begin", s.handleOAuthBegin)
+	mux.HandleFunc("/api/neoagent/oauth/poll", s.handleOAuthPoll)
 	mux.HandleFunc("/api/neoagent/login", s.handleNeoAgentLogin)
 	mux.HandleFunc("/api/usb/drives", s.handleUSBDrives)
 	mux.HandleFunc("/api/build", s.handleBuild)
@@ -169,6 +172,84 @@ func (s *Server) handleOpenNeoAgentLink(w http.ResponseWriter, r *http.Request) 
 	}
 	openExternal(req.URL)
 	writeJSON(w, http.StatusOK, map[string]bool{"opened": true})
+}
+
+func (s *Server) handleAuthProviders(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ServerURL string `json:"server_url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	base, providers, err := neoagent.ListAuthProviders(r.Context(), req.ServerURL)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	if providers == nil {
+		providers = []neoagent.AuthProvider{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"server_url": base, "providers": providers})
+}
+
+func (s *Server) handleOAuthBegin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ServerURL  string `json:"server_url"`
+		ProviderID string `json:"provider_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	s.mu.Lock()
+	s.loginSession = neoagent.NewLoginSession()
+	sess := s.loginSession
+	s.mu.Unlock()
+
+	started, err := sess.BeginOAuthLogin(r.Context(), req.ServerURL, req.ProviderID)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	openExternal(started.AuthURL)
+	writeJSON(w, http.StatusOK, started)
+}
+
+func (s *Server) handleOAuthPoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ServerURL string `json:"server_url"`
+		State     string `json:"state"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	s.mu.Lock()
+	sess := s.loginSession
+	s.mu.Unlock()
+	if sess == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no active OAuth session"})
+		return
+	}
+	res, err := sess.PollOAuthComplete(r.Context(), req.ServerURL, req.State)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) handleNeoAgentLogin(w http.ResponseWriter, r *http.Request) {

@@ -38,6 +38,28 @@ type LoginResult struct {
 	Message       string `json:"message,omitempty"`
 }
 
+// AuthProvider describes an OAuth sign-in provider configured on a NeoAgent server.
+type AuthProvider struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// OAuthStart holds the redirect URL and state for a browser OAuth login flow.
+type OAuthStart struct {
+	ServerURL string `json:"server_url"`
+	State     string `json:"state"`
+	AuthURL   string `json:"auth_url"`
+}
+
+// OAuthPollResult represents the current state of an OAuth browser sign-in.
+type OAuthPollResult struct {
+	Status        string `json:"status"` // pending | authenticated | requires_2fa | error
+	SessionCookie string `json:"session_cookie,omitempty"`
+	Username      string `json:"username,omitempty"`
+	ServerURL     string `json:"server_url,omitempty"`
+	Message       string `json:"message,omitempty"`
+}
+
 // QRChallenge holds an active passwordless NeoAgent QR/App sign-in challenge.
 type QRChallenge struct {
 	ChallengeID string `json:"challenge_id"`
@@ -348,6 +370,9 @@ func (s *LoginSession) Login(ctx context.Context, serverURL, username, password,
 		if msg == "" {
 			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		}
+		if strings.EqualFold(msg, "Invalid credentials") {
+			msg = "Invalid credentials (if this account signs in via OAuth/SSO or Passkey, use OAuth or QR/App sign-in above)"
+		}
 		return nil, fmt.Errorf("NeoAgent login failed: %s", msg)
 	}
 
@@ -393,6 +418,158 @@ func extractCookies(list []*http.Cookie) string {
 		}
 	}
 	return strings.Join(parts, "; ")
+}
+
+// ListAuthProviders queries GET /api/auth/providers on the user's NeoAgent server.
+func ListAuthProviders(ctx context.Context, serverURL string) (string, []AuthProvider, error) {
+	base, err := normalizeServerURL(serverURL)
+	if err != nil {
+		return "", nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/auth/providers", nil)
+	if err != nil {
+		return base, nil, err
+	}
+	req.Header.Set("User-Agent", "neolabs-os-installer")
+	client := &http.Client{Timeout: 12 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return base, nil, fmt.Errorf("connect to NeoAgent server: %w", err)
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var parsed struct {
+		Providers []struct {
+			ID    string `json:"id"`
+			Label string `json:"label"`
+			Name  string `json:"name"`
+		} `json:"providers"`
+	}
+	_ = json.Unmarshal(raw, &parsed)
+	var out []AuthProvider
+	for _, p := range parsed.Providers {
+		lbl := p.Label
+		if lbl == "" {
+			lbl = p.Name
+		}
+		if lbl == "" {
+			lbl = p.ID
+		}
+		if p.ID != "" {
+			out = append(out, AuthProvider{ID: p.ID, Label: lbl})
+		}
+	}
+	return base, out, nil
+}
+
+// BeginOAuthLogin initiates an OAuth sign-in flow bound to this LoginSession's
+// cookie jar so the user completes OAuth in their system browser.
+func (s *LoginSession) BeginOAuthLogin(ctx context.Context, serverURL, providerID string) (*OAuthStart, error) {
+	base, err := normalizeServerURL(serverURL)
+	if err != nil {
+		return nil, err
+	}
+	body, _ := json.Marshal(map[string]string{"mode": "login"})
+	endpoint := fmt.Sprintf("%s/api/auth/providers/%s/begin", base, url.PathEscape(providerID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "neolabs-os-installer")
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("start OAuth sign-in: %w", err)
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+	if resp.StatusCode >= 400 {
+		msg, _ := parsed["error"].(string)
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		return nil, fmt.Errorf("OAuth begin failed: %s", msg)
+	}
+
+	authURL, _ := parsed["url"].(string)
+	state, _ := parsed["state"].(string)
+	if authURL == "" || state == "" {
+		return nil, fmt.Errorf("server did not return OAuth redirect URL and state")
+	}
+	return &OAuthStart{ServerURL: base, State: state, AuthURL: authURL}, nil
+}
+
+// PollOAuthComplete polls GET /api/auth/providers/complete?state=<state> using
+// the same LoginSession cookie jar that initiated the flow.
+func (s *LoginSession) PollOAuthComplete(ctx context.Context, serverURL, state string) (*OAuthPollResult, error) {
+	base, err := normalizeServerURL(serverURL)
+	if err != nil {
+		return nil, err
+	}
+	endpoint := fmt.Sprintf("%s/api/auth/providers/complete?state=%s", base, url.QueryEscape(state))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "neolabs-os-installer")
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+
+	if resp.StatusCode >= 400 {
+		msg, _ := parsed["error"].(string)
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		return &OAuthPollResult{Status: "error", Message: msg, ServerURL: base}, nil
+	}
+
+	if req2fa, _ := parsed["requiresTwoFactor"].(bool); req2fa {
+		un := ""
+		if u, ok := parsed["user"].(map[string]any); ok {
+			un, _ = u["username"].(string)
+		}
+		return &OAuthPollResult{
+			Status:    "requires_2fa",
+			Username:  un,
+			ServerURL: base,
+			Message:   "OAuth verified! Enter your 6-digit 2FA code to complete sign-in.",
+		}, nil
+	}
+
+	if ok, _ := parsed["success"].(bool); ok {
+		cookie := extractCookies(resp.Cookies())
+		if cookie == "" {
+			if u, err := url.Parse(base); err == nil {
+				cookie = extractCookies(s.jar.Cookies(u))
+			}
+		}
+		un := ""
+		if u, ok := parsed["user"].(map[string]any); ok {
+			un, _ = u["username"].(string)
+		}
+		return &OAuthPollResult{
+			Status:        "authenticated",
+			SessionCookie: cookie,
+			Username:      un,
+			ServerURL:     base,
+			Message:       "Signed in via OAuth — session ready for ISO seeding.",
+		}, nil
+	}
+
+	return &OAuthPollResult{Status: "pending", ServerURL: base}, nil
 }
 
 // WriteSeedFiles writes NeoAgent's Linux shared_preferences.json and

@@ -186,9 +186,19 @@
         <label class="field">NeoAgent Server URL (optional)
           <input type="text" id="na_server" placeholder="https://neoagent.example.com">
         </label>
-        <div style="margin-bottom:12px">
-          <button type="button" class="primary" id="btn-qr-start" style="width:100%">Sign In with NeoAgent (QR / App)</button>
+        <div style="margin-bottom:12px; display:flex; gap:8px">
+          <button type="button" id="btn-check-providers">Load OAuth</button>
+          <button type="button" class="primary" id="btn-qr-start" style="flex:1">Sign In via QR / App</button>
         </div>
+      </div>
+
+      <div id="oauth-providers" class="hidden" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px"></div>
+
+      <div id="oauth-2fa-box" class="hidden" style="display:flex; gap:8px; align-items:end; margin-top:8px">
+        <label class="field" style="flex:1; margin-bottom:0">2FA Code
+          <input type="text" id="oauth_totp" placeholder="6-digit authenticator code">
+        </label>
+        <button type="button" class="primary" id="btn-oauth-2fa">Verify 2FA</button>
       </div>
 
       <div id="qr-box" class="qr-box hidden">
@@ -266,6 +276,7 @@ let step = 0;
 let naSession = "";
 let naUsername = "";
 let qrTimer = null;
+let oauthTimer = null;
 let qrLink = "";
 let builtISO = "";
 const totalSteps = 6;
@@ -345,6 +356,102 @@ $('btn-open-app').onclick = async () => {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ url: qrLink })
   });
+};
+
+$('btn-check-providers').onclick = async () => {
+  $('na-status').className = '';
+  $('na-status').textContent = 'Checking OAuth providers on server...';
+  const res = await fetch('/api/neoagent/providers', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ server_url: $('na_server').value })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('na-status').className = 'status-err';
+    $('na-status').textContent = data.error || 'Could not reach server';
+    return;
+  }
+  $('na_server').value = data.server_url;
+  const wrap = $('oauth-providers');
+  wrap.innerHTML = '';
+  if (!data.providers || !data.providers.length) {
+    wrap.classList.add('hidden');
+    $('na-status').className = '';
+    $('na-status').textContent = 'No OAuth providers configured on this server — use QR / App sign-in above.';
+    return;
+  }
+  data.providers.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'primary';
+    b.textContent = 'Continue with ' + p.label;
+    b.onclick = () => startOAuth(data.server_url, p.id, p.label);
+    wrap.appendChild(b);
+  });
+  wrap.classList.remove('hidden');
+  $('na-status').textContent = '';
+};
+
+async function startOAuth(serverUrl, providerId, label) {
+  if (oauthTimer) { clearInterval(oauthTimer); oauthTimer = null; }
+  $('na-status').className = '';
+  $('na-status').textContent = `Opening ${label} sign-in in your browser...`;
+  const res = await fetch('/api/neoagent/oauth/begin', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ server_url: serverUrl, provider_id: providerId })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('na-status').className = 'status-err';
+    $('na-status').textContent = data.error || 'Failed to start OAuth';
+    return;
+  }
+  $('na-status').textContent = `Waiting for ${label} sign-in confirmation in your browser...`;
+  oauthTimer = setInterval(async () => {
+    const pr = await fetch('/api/neoagent/oauth/poll', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ server_url: data.server_url, state: data.state })
+    });
+    const pd = await pr.json();
+    if (!pr.ok) return;
+    if (pd.status === 'authenticated') {
+      clearInterval(oauthTimer); oauthTimer = null;
+      naSession = pd.session_cookie;
+      naUsername = pd.username || '';
+      $('oauth-2fa-box').classList.add('hidden');
+      $('na-status').className = 'status-ok';
+      $('na-status').textContent = `✓ Signed in via ${label}${naUsername ? ' as ' + naUsername : ''} — session ready for ISO seeding.`;
+    } else if (pd.status === 'requires_2fa') {
+      clearInterval(oauthTimer); oauthTimer = null;
+      naUsername = pd.username || '';
+      $('oauth-2fa-box').classList.remove('hidden');
+      $('oauth_totp').focus();
+      $('na-status').className = 'status-ok';
+      $('na-status').textContent = pd.message;
+    } else if (pd.status === 'error') {
+      clearInterval(oauthTimer); oauthTimer = null;
+      $('na-status').className = 'status-err';
+      $('na-status').textContent = pd.message || 'OAuth sign-in failed';
+    }
+  }, 2000);
+}
+
+$('btn-oauth-2fa').onclick = async () => {
+  const res = await fetch('/api/neoagent/login', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ server_url: $('na_server').value, username: naUsername, totp_code: $('oauth_totp').value })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('na-status').className = 'status-err';
+    $('na-status').textContent = data.error || 'Invalid 2FA code';
+    return;
+  }
+  naSession = data.session_cookie;
+  $('oauth_totp').value = '';
+  $('oauth-2fa-box').classList.add('hidden');
+  $('na-status').className = 'status-ok';
+  $('na-status').textContent = '✓ ' + data.message;
 };
 
 $('btn-na-login').onclick = async () => {
