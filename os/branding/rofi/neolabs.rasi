@@ -8,6 +8,9 @@ configuration {
     display-window: "Windows";
     drun-display-format: "{name}";
     font: "DejaVu Sans 11";
+    hover-select: true;
+    me-select-entry: "";
+    me-accept-entry: "MousePrimary";
 }
 
 * {

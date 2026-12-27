@@ -75,9 +75,10 @@ apt-get install -y --no-install-recommends \
   sqlite3 unzip zip rsync htop xclip xsel xdotool gnome-screenshot \
   dbus-x11 xserver-xorg-core xserver-xorg-input-libinput xinit x11-xserver-utils \
   openbox obconf tint2 rofi dunst picom feh pcmanfm xfce4-terminal \
-  papirus-icon-theme fonts-jetbrains-mono fonts-dejavu-core \
+  papirus-icon-theme fonts-jetbrains-mono fonts-dejavu-core librsvg2-bin \
   libgtk-3-0t64 libkeybinder-3.0-0 libayatana-appindicator3-1 \
-  polkitd pkexec plymouth
+  libgles2 libegl1 libgl1-mesa-dri qemu-guest-agent \
+  polkitd pkexec plymouth plymouth-themes
 
 # Install GitHub CLI (gh)
 if ! command -v gh >/dev/null 2>&1; then
@@ -190,6 +191,30 @@ mkdir -p \
 
 chmod +x "$USER_HOME/.config/openbox/autostart" 2>/dev/null || true
 
+# Pre-render 1920x1080 wallpaper PNG from SVG for crisp feh rendering
+if command -v rsvg-convert >/dev/null 2>&1 && [ -f "$BRANDING/wallpaper.svg" ]; then
+  rsvg-convert -w 1920 -h 1080 "$BRANDING/wallpaper.svg" -o "$BRANDING/wallpaper.png" || true
+fi
+
+# Install and activate NeoAgent OS Plymouth boot splash theme
+if [ -d "$BRANDING/plymouth" ]; then
+  mkdir -p /usr/share/plymouth/themes/neoagent-os
+  cp "$BRANDING/plymouth/neoagent-os.plymouth" /usr/share/plymouth/themes/neoagent-os/
+  cp "$BRANDING/plymouth/neoagent-os.script" /usr/share/plymouth/themes/neoagent-os/
+  [ -f "$BRANDING/logo.png" ] && cp "$BRANDING/logo.png" /usr/share/plymouth/themes/neoagent-os/logo.png
+  update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+    /usr/share/plymouth/themes/neoagent-os/neoagent-os.plymouth 200 || true
+  update-alternatives --set default.plymouth \
+    /usr/share/plymouth/themes/neoagent-os/neoagent-os.plymouth || true
+  if [ -f /etc/default/grub ]; then
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"/' /etc/default/grub
+    update-grub || true
+  fi
+  update-initramfs -u || true
+fi
+
+systemctl enable --now qemu-guest-agent 2>/dev/null || true
+
 # Auto-start X11 + Openbox on tty1 login (no display manager / login screen)
 cat > "$USER_HOME/.xinitrc" <<'EOF'
 #!/bin/sh
@@ -209,7 +234,9 @@ EOF
 # Apply pre-seeded NeoAgent auth & permissions if provided by installer
 if [ -d /etc/neoagent-os/neoagent-seed ]; then
   if [ -f /etc/neoagent-os/neoagent-seed/shared_preferences.json ]; then
-    mkdir -p "$USER_HOME/.local/share/com.neoagent.neoagent"
+    mkdir -p "$USER_HOME/.local/share/neoagent" "$USER_HOME/.local/share/com.neoagent.neoagent"
+    cp /etc/neoagent-os/neoagent-seed/shared_preferences.json \
+      "$USER_HOME/.local/share/neoagent/shared_preferences.json"
     cp /etc/neoagent-os/neoagent-seed/shared_preferences.json \
       "$USER_HOME/.local/share/com.neoagent.neoagent/shared_preferences.json"
   fi

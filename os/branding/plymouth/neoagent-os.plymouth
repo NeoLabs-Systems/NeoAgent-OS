@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=NeoAgent OS
+Description=NeoLabs dark-forest and gold boot splash for NeoAgent OS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/neoagent-os
+ScriptFile=/usr/share/plymouth/themes/neoagent-os/neoagent-os.script

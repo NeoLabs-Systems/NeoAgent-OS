@@ -6,10 +6,14 @@ xset s off
 xset s noblank
 xset -dpms
 
-# Solid fallback + NeoLabs wallpaper
+# Solid fallback + crisp NeoAgent wallpaper (prefer pre-rendered PNG)
 xsetroot -solid "#0b100d"
-if command -v feh >/dev/null 2>&1 && [ -f /usr/share/neoagent-os/branding/wallpaper.svg ]; then
-  feh --bg-fill /usr/share/neoagent-os/branding/wallpaper.svg 2>/dev/null || true
+if command -v feh >/dev/null 2>&1; then
+  if [ -f /usr/share/neoagent-os/branding/wallpaper.png ]; then
+    feh --bg-fill /usr/share/neoagent-os/branding/wallpaper.png 2>/dev/null || true
+  elif [ -f /usr/share/neoagent-os/branding/wallpaper.svg ]; then
+    feh --bg-fill /usr/share/neoagent-os/branding/wallpaper.svg 2>/dev/null || true
+  fi
 fi
 
 # Lightweight compositor (subtle shadows & crisp edges)
@@ -26,7 +30,7 @@ if command -v tint2 >/dev/null 2>&1; then
   tint2 &
 fi
 
-# Launch NeoAgent Desktop App automatically
-if command -v neoagent >/dev/null 2>&1; then
-  (sleep 2 && neoagent >/tmp/neoagent-desktop.log 2>&1) &
+# Launch NeoAgent Desktop App automatically once the panel is up
+if [ -x /opt/neoagent/neoagent ] || command -v neoagent >/dev/null 2>&1; then
+  (sleep 2 && /usr/local/bin/neoagent >/tmp/neoagent-desktop.log 2>&1) &
 fi
