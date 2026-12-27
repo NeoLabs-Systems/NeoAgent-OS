@@ -19,7 +19,8 @@ INSTALL_AUDIO="0"           # 0 | 1
 INSTALL_WIFI_BT="0"         # 0 | 1
 INSTALL_PROXMOX_TOOLS="1"   # 0 | 1
 INSTALL_DOCKER="0"          # 0 | 1
-INSTALL_BROWSERS="1"        # 0 | 1
+BROWSER_CHOICE="chromium"   # chromium | chrome | none
+INSTALL_BROWSERS="1"        # 0 | 1 (legacy fallback)
 INSTALL_MEDIA_OCR="1"       # 0 | 1
 INSTALL_DEV_STACK="1"       # 0 | 1
 INSTALL_CLI_AGENTS="0"      # 0 | 1
@@ -138,10 +139,37 @@ fi
 
 # 5. Optional toolbelt profiles
 echo "[5/9] Installing selected toolbelt profiles..."
-if [ "$INSTALL_BROWSERS" = "1" ]; then
-  apt-get install -y --no-install-recommends chromium || \
-    apt-get install -y --no-install-recommends chromium-browser || true
+if [ -z "${BROWSER_CHOICE:-}" ]; then
+  if [ "$INSTALL_BROWSERS" = "1" ]; then BROWSER_CHOICE="chromium"; else BROWSER_CHOICE="none"; fi
 fi
+case "$BROWSER_CHOICE" in
+  chrome)
+    apt-get purge -y chromium chromium-browser 2>/dev/null || true
+    if [ "$ARCH" = "amd64" ]; then
+      install -m 0755 -d /etc/apt/keyrings
+      curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+        | gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg
+      chmod go+r /etc/apt/keyrings/google-chrome.gpg
+      echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+        > /etc/apt/sources.list.d/google-chrome.list
+      if apt-get update; then
+        apt-get install -y --no-install-recommends google-chrome-stable || true
+        update-alternatives --set x-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true
+      fi
+    else
+      echo "Note: Google Chrome does not publish a Linux ${ARCH} .deb; falling back to Chromium."
+      apt-get install -y --no-install-recommends chromium || \
+        apt-get install -y --no-install-recommends chromium-browser || true
+    fi
+    ;;
+  chromium)
+    apt-get install -y --no-install-recommends chromium || \
+      apt-get install -y --no-install-recommends chromium-browser || true
+    ;;
+  none)
+    apt-get purge -y chromium chromium-browser google-chrome-stable 2>/dev/null || true
+    ;;
+esac
 
 if [ "$INSTALL_MEDIA_OCR" = "1" ]; then
   apt-get install -y --no-install-recommends ffmpeg imagemagick tesseract-ocr tesseract-ocr-eng || true
@@ -194,7 +222,10 @@ mkdir -p \
   "$USER_HOME/.config/tint2" \
   "$USER_HOME/.config/rofi" \
   "$USER_HOME/.config/dunst" \
+  "$USER_HOME/.config/pcmanfm/neoagent-os" \
+  "$USER_HOME/.config/libfm" \
   "$USER_HOME/.config/gtk-3.0" \
+  "$USER_HOME/Desktop" \
   "$USER_HOME/.config/gtk-4.0" \
   "$USER_HOME/.config/xfce4/terminal" \
   "$USER_HOME/.themes/NeoLabs/openbox-3" \
@@ -210,7 +241,69 @@ touch "$USER_HOME/.hushlogin"
 [ -f "$BRANDING/tint2/tint2rc" ] && cp "$BRANDING/tint2/tint2rc" "$USER_HOME/.config/tint2/tint2rc"
 [ -f "$BRANDING/rofi/neolabs.rasi" ] && cp "$BRANDING/rofi/neolabs.rasi" "$USER_HOME/.config/rofi/config.rasi"
 [ -f "$BRANDING/dunst/dunstrc" ] && cp "$BRANDING/dunst/dunstrc" "$USER_HOME/.config/dunst/dunstrc"
+[ -f "$BRANDING/pcmanfm/desktop-items-0.conf" ] && cp "$BRANDING/pcmanfm/desktop-items-0.conf" "$USER_HOME/.config/pcmanfm/neoagent-os/desktop-items-0.conf"
+[ -f "$BRANDING/pcmanfm/libfm.conf" ] && cp "$BRANDING/pcmanfm/libfm.conf" "$USER_HOME/.config/libfm/libfm.conf"
 [ -f "$BRANDING/gtk/settings.ini" ] && cp "$BRANDING/gtk/settings.ini" "$USER_HOME/.config/gtk-3.0/settings.ini"
+
+# Pre-create desktop launch shortcuts with proper logos and names
+cat > "$USER_HOME/Desktop/NeoAgent.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=NeoAgent
+Comment=Launch NeoAgent Desktop App
+Exec=/usr/local/bin/neoagent-launch
+Icon=/usr/share/neoagent-os/branding/logo.png
+Terminal=false
+Categories=Utility;
+DESK
+
+if command -v google-chrome-stable >/dev/null 2>&1; then
+  cat > "$USER_HOME/Desktop/Google-Chrome.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Google Chrome
+Comment=Web Browser
+Exec=/usr/bin/google-chrome-stable %U
+Icon=google-chrome
+Terminal=false
+Categories=Network;WebBrowser;
+DESK
+elif command -v chromium >/dev/null 2>&1 || command -v chromium-browser >/dev/null 2>&1; then
+  cat > "$USER_HOME/Desktop/Chromium.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Chromium
+Comment=Web Browser
+Exec=x-www-browser %U
+Icon=chromium
+Terminal=false
+Categories=Network;WebBrowser;
+DESK
+fi
+
+cat > "$USER_HOME/Desktop/Terminal.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Xfce Terminal
+Exec=xfce4-terminal
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+DESK
+
+cat > "$USER_HOME/Desktop/Files.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=File Manager
+Exec=pcmanfm
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+DESK
+
+chmod +x "$USER_HOME/Desktop/"*.desktop
 [ -f "$BRANDING/gtk/settings.ini" ] && cp "$BRANDING/gtk/settings.ini" "$USER_HOME/.config/gtk-4.0/settings.ini"
 [ -f "$BRANDING/terminal/terminalrc" ] && cp "$BRANDING/terminal/terminalrc" "$USER_HOME/.config/xfce4/terminal/terminalrc"
 

@@ -45,8 +45,9 @@ type BuildConfig struct {
 	NeoAgentPreGrant   bool   `json:"neoagent_pre_grant"`   // Pre-grant screen/input/files/shell
 
 	// Optional agent toolbelt
-	InstallBrowsers  bool `json:"install_browsers"`
-	InstallMediaOCR  bool `json:"install_media_ocr"`
+	BrowserChoice    string `json:"browser_choice"` // "chromium" | "chrome" | "none"
+	InstallBrowsers  bool   `json:"install_browsers"`
+	InstallMediaOCR  bool   `json:"install_media_ocr"`
 	InstallDevStack  bool `json:"install_dev_stack"`
 	InstallDocker    bool `json:"install_docker"`
 	InstallCLIAgents bool `json:"install_cli_agents"`
@@ -78,8 +79,9 @@ func Default() BuildConfig {
 		Keyboard:           "us",
 		NeoAgentChannel:    "beta",
 		NeoAgentAutoUpdate: true,
-		NeoAgentPreGrant:   true,
-		InstallBrowsers:    true,
+		NeoAgentPreGrant:    true,
+		BrowserChoice:       "chromium",
+		InstallBrowsers:     true,
 		InstallMediaOCR:    true,
 		InstallDevStack:    true,
 		InstallDocker:      false,
@@ -122,6 +124,19 @@ func (c *BuildConfig) Validate() error {
 	if strings.TrimSpace(c.Keyboard) == "" {
 		c.Keyboard = "us"
 	}
+	if strings.TrimSpace(c.BrowserChoice) == "" {
+		if c.InstallBrowsers {
+			c.BrowserChoice = "chromium"
+		} else {
+			c.BrowserChoice = "none"
+		}
+	}
+	switch c.BrowserChoice {
+	case "chromium", "chrome", "none":
+	default:
+		return fmt.Errorf("unsupported browser_choice %q", c.BrowserChoice)
+	}
+	c.InstallBrowsers = c.BrowserChoice != "none"
 	return nil
 }
 
@@ -159,6 +174,7 @@ func (c *BuildConfig) ProfileEnv() string {
 		"INSTALL_WIFI_BT=" + b(c.InstallWiFi),
 		"INSTALL_PROXMOX_TOOLS=" + b(c.InstallProxmoxTools),
 		"INSTALL_DOCKER=" + b(c.InstallDocker),
+		"BROWSER_CHOICE=" + q(c.BrowserChoice),
 		"INSTALL_BROWSERS=" + b(c.InstallBrowsers),
 		"INSTALL_MEDIA_OCR=" + b(c.InstallMediaOCR),
 		"INSTALL_DEV_STACK=" + b(c.InstallDevStack),

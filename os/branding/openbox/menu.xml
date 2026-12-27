@@ -6,7 +6,7 @@
     <item label="NeoAgent"><action name="Execute"><command>neoagent-launch</command></action></item>
     <item label="Terminal"><action name="Execute"><command>xfce4-terminal --working-directory=$HOME/Workspace</command></action></item>
     <item label="Files"><action name="Execute"><command>pcmanfm $HOME/Workspace</command></action></item>
-    <item label="Browser"><action name="Execute"><command>chromium</command></action></item>
+    <item label="Browser"><action name="Execute"><command>x-www-browser</command></action></item>
     <separator/>
     <item label="System Doctor"><action name="Execute"><command>xfce4-terminal -H -e neoagent-doctor</command></action></item>
     <item label="Reconfigure Openbox"><action name="Reconfigure"/></item>

@@ -6,9 +6,11 @@ xset s off
 xset s noblank
 xset -dpms
 
-# Solid fallback + crisp NeoAgent wallpaper (prefer pre-rendered PNG)
+# Solid fallback + desktop icons & NeoAgent wallpaper via PCManFM (fallback to feh)
 xsetroot -solid "#0b100d"
-if command -v feh >/dev/null 2>&1; then
+if command -v pcmanfm >/dev/null 2>&1; then
+  pcmanfm --desktop --profile=neoagent-os >/tmp/neoagent-desktop-icons.log 2>&1 &
+elif command -v feh >/dev/null 2>&1; then
   if [ -f /usr/share/neoagent-os/branding/wallpaper.png ]; then
     feh --bg-fill /usr/share/neoagent-os/branding/wallpaper.png 2>/dev/null || true
   elif [ -f /usr/share/neoagent-os/branding/wallpaper.svg ]; then

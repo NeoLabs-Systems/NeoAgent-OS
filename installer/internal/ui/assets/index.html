@@ -235,7 +235,13 @@
     <section class="pane hidden" data-pane="4">
       <h2>Agent Toolbelt</h2>
       <p class="hint">Core tools (git, gh, rg, fd, jq, tmux, btop, xdotool, gnome-screenshot) are always included. Pick optional stacks:</p>
-      <label class="toggle"><input type="checkbox" id="install_browsers" checked><div><strong>Chromium Browser</strong><span>Ready for web browsing and Playwright automation (unprivileged userns enabled).</span></div></label>
+      <label class="field">Web Browser
+        <select id="browser_choice">
+          <option value="chromium">Chromium (Native open-source browser — amd64 &amp; arm64)</option>
+          <option value="chrome">Google Chrome (Replaces native Chromium — amd64; falls back to Chromium on arm64)</option>
+          <option value="none">None (Remove browser — smallest footprint)</option>
+        </select>
+      </label>
       <label class="toggle"><input type="checkbox" id="install_media_ocr" checked><div><strong>Media & OCR (ffmpeg, ImageMagick, Tesseract)</strong><span>Essential for visual/audio processing and OCR workflows.</span></div></label>
       <label class="toggle"><input type="checkbox" id="install_dev_stack" checked><div><strong>Dev Runtimes (Python + uv, Node.js, Go, build-essential)</strong><span>Standard compiler and scripting toolchains for autonomous coding.</span></div></label>
       <label class="toggle"><input type="checkbox" id="install_docker"><div><strong>Docker Engine & Compose</strong><span>Allows agents to build and run containers directly on the OS.</span></div></label>
@@ -373,6 +379,7 @@ async function loadDefaults() {
   const c = res.config;
   $('arch').value = c.arch;
   $('install_proxmox_tools').checked = c.install_proxmox_tools !== false;
+  $('browser_choice').value = c.browser_choice || 'chromium';
   $('hostname').value = c.hostname;
   $('username').value = c.username;
   $('ssh_password').value = c.ssh_password;
@@ -592,7 +599,7 @@ $('btn-build').onclick = async () => {
     neoagent_channel: $('neoagent_channel').value, neoagent_auto_update: $('neoagent_auto_update').checked,
     neoagent_server_url: $('na_server').value, neoagent_username: naUsername,
     neoagent_session: naSession, neoagent_pre_grant: $('neoagent_pre_grant').checked,
-    install_browsers: $('install_browsers').checked, install_media_ocr: $('install_media_ocr').checked,
+    browser_choice: $('browser_choice').value, install_browsers: $('browser_choice').value !== 'none', install_media_ocr: $('install_media_ocr').checked,
     install_dev_stack: $('install_dev_stack').checked, install_docker: $('install_docker').checked,
     install_cli_agents: $('install_cli_agents').checked
   };

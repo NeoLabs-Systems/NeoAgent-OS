@@ -20,9 +20,13 @@ func TestProfileEnvEscaping(t *testing.T) {
 	cfg.WiFiSSID = "Neo's Lab"
 	cfg.GPUProfile = "mesa"
 	cfg.InstallDocker = true
+	cfg.BrowserChoice = "chrome"
 	env := cfg.ProfileEnv()
 	if !strings.Contains(env, "GPU_PROFILE='mesa'") {
 		t.Fatalf("missing GPU_PROFILE in env:\n%s", env)
+	}
+	if !strings.Contains(env, "BROWSER_CHOICE='chrome'") {
+		t.Fatalf("missing BROWSER_CHOICE='chrome' in env:\n%s", env)
 	}
 	if !strings.Contains(env, "INSTALL_DOCKER=1") {
 		t.Fatalf("missing INSTALL_DOCKER=1 in env:\n%s", env)
