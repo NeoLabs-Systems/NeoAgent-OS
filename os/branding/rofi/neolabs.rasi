@@ -70,6 +70,14 @@ element {
     padding: 8px 12px;
     border-radius: 8px;
     spacing: 10px;
+    background-color: transparent;
+    text-color: @fg;
+}
+
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
+    text-color: @fg;
 }
 
 element selected.normal {
@@ -77,6 +85,13 @@ element selected.normal {
     text-color: @gold;
 }
 
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    vertical-align: 0.5;
+}
+
 element-icon {
+    background-color: transparent;
     size: 22px;
 }

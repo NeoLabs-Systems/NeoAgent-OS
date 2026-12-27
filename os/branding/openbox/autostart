@@ -16,10 +16,9 @@ if command -v feh >/dev/null 2>&1; then
   fi
 fi
 
-# Lightweight compositor (subtle shadows & crisp edges)
-if command -v picom >/dev/null 2>&1; then
-  picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null || true
-fi
+# Intentionally run without a software X11 compositor (e.g. picom):
+# XRender compositing over modeset/llvmpipe in VMs causes root-wallpaper
+# bleed-through and flickering on popups, menus, and OpenGL windows.
 
 # Notifications & top panel
 if command -v dunst >/dev/null 2>&1; then

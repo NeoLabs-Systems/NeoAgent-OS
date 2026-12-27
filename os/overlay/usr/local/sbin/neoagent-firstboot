@@ -75,7 +75,7 @@ apt-get install -y --no-install-recommends \
   ca-certificates curl wget gnupg git jq ripgrep fd-find tmux btop \
   sqlite3 unzip zip rsync htop xclip xsel xdotool wmctrl gnome-screenshot \
   dbus-x11 xserver-xorg-core xserver-xorg-input-libinput xinit x11-xserver-utils \
-  openbox obconf tint2 rofi dunst picom feh pcmanfm xfce4-terminal \
+  openbox obconf tint2 rofi dunst feh pcmanfm xfce4-terminal \
   papirus-icon-theme fonts-jetbrains-mono fonts-dejavu-core librsvg2-bin \
   libgtk-3-0t64 libkeybinder-3.0-0 libayatana-appindicator3-1 \
   libgles2 libegl1 libgl1-mesa-dri \
@@ -194,7 +194,6 @@ mkdir -p \
   "$USER_HOME/.config/tint2" \
   "$USER_HOME/.config/rofi" \
   "$USER_HOME/.config/dunst" \
-  "$USER_HOME/.config/picom" \
   "$USER_HOME/.config/gtk-3.0" \
   "$USER_HOME/.config/gtk-4.0" \
   "$USER_HOME/.config/xfce4/terminal" \
@@ -211,7 +210,6 @@ touch "$USER_HOME/.hushlogin"
 [ -f "$BRANDING/tint2/tint2rc" ] && cp "$BRANDING/tint2/tint2rc" "$USER_HOME/.config/tint2/tint2rc"
 [ -f "$BRANDING/rofi/neolabs.rasi" ] && cp "$BRANDING/rofi/neolabs.rasi" "$USER_HOME/.config/rofi/config.rasi"
 [ -f "$BRANDING/dunst/dunstrc" ] && cp "$BRANDING/dunst/dunstrc" "$USER_HOME/.config/dunst/dunstrc"
-[ -f "$BRANDING/picom/picom.conf" ] && cp "$BRANDING/picom/picom.conf" "$USER_HOME/.config/picom/picom.conf"
 [ -f "$BRANDING/gtk/settings.ini" ] && cp "$BRANDING/gtk/settings.ini" "$USER_HOME/.config/gtk-3.0/settings.ini"
 [ -f "$BRANDING/gtk/settings.ini" ] && cp "$BRANDING/gtk/settings.ini" "$USER_HOME/.config/gtk-4.0/settings.ini"
 [ -f "$BRANDING/terminal/terminalrc" ] && cp "$BRANDING/terminal/terminalrc" "$USER_HOME/.config/xfce4/terminal/terminalrc"
