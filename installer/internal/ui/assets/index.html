@@ -14,10 +14,10 @@
   body {
     margin: 0; background: radial-gradient(circle at 50% 0%, #162119 0%, var(--bg) 55%);
     color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    min-height: 100vh; display: flex; justify-content: center; padding: 28px 16px 48px;
+    min-height: 100vh; display: flex; justify-content: center; padding: 22px 16px 36px;
   }
-  .shell { width: 100%; max-width: 780px; }
-  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .shell { width: 100%; max-width: 800px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
   .brand { display: flex; align-items: center; gap: 12px; }
   .logo {
     width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--gold);
@@ -26,7 +26,7 @@
   h1 { font-size: 20px; margin: 0; letter-spacing: .04em; }
   .sub { font-size: 12px; color: var(--ink3); }
   .badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink2); background: var(--card); }
-  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 18px; }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 16px; }
   .step-pill {
     font-size: 11px; text-align: center; padding: 7px 4px; border-radius: 8px;
     background: var(--card); border: 1px solid var(--line); color: var(--ink3); cursor: pointer;
@@ -34,10 +34,10 @@
   .step-pill.active { border-color: var(--gold); color: var(--gold); background: var(--card2); font-weight: 600; }
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,.35);
   }
   h2 { margin: 0 0 6px; font-size: 18px; }
-  p.hint { margin: 0 0 18px; color: var(--ink2); font-size: 13px; line-height: 1.5; }
+  p.hint { margin: 0 0 16px; color: var(--ink2); font-size: 13px; line-height: 1.5; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   label.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink2); margin-bottom: 12px; }
   input[type=text], input[type=password], select, textarea {
@@ -46,26 +46,33 @@
   }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
   .toggle {
-    display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
     border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); margin-bottom: 10px; cursor: pointer;
   }
   .toggle input { margin-top: 2px; accent-color: var(--gold); }
   .toggle strong { display: block; font-size: 13px; color: var(--ink); }
   .toggle span { font-size: 12px; color: var(--ink3); }
-  .actions { display: flex; justify-content: space-between; margin-top: 22px; gap: 10px; }
+  .actions { display: flex; justify-content: space-between; margin-top: 20px; gap: 10px; }
   button {
     border: 1px solid var(--line); background: var(--card2); color: var(--ink);
-    padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
   }
   button.primary { background: var(--gold); color: #0b100d; border-color: var(--gold); }
   button.danger { background: var(--rust); color: #0b100d; border-color: var(--rust); }
   button:disabled { opacity: .45; cursor: not-allowed; }
+  .qr-box {
+    display: flex; align-items: center; gap: 18px; padding: 14px; margin-top: 12px;
+    border-radius: 12px; background: var(--bg2); border: 1px solid var(--gold);
+  }
+  .qr-box img { width: 148px; height: 148px; border-radius: 8px; background: #fff; padding: 6px; }
+  details.fallback { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details.fallback summary { font-size: 12px; color: var(--ink3); cursor: pointer; }
   .progress-wrap { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; height: 12px; overflow: hidden; margin: 14px 0; }
   .progress-bar { height: 100%; width: 0%; background: var(--gold); transition: width .25s ease; }
   .log {
     background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink2);
-    max-height: 220px; overflow-y: auto; white-space: pre-wrap;
+    max-height: 200px; overflow-y: auto; white-space: pre-wrap;
   }
   .status-ok { color: var(--ok); font-size: 13px; margin-top: 8px; }
   .status-err { color: var(--rust); font-size: 13px; margin-top: 8px; }
@@ -159,10 +166,10 @@
       <label class="field">Tailscale Auth Key (optional, one-time key)<input type="password" id="tailscale_authkey" placeholder="tskey-auth-..."></label>
     </section>
 
-    <!-- Step 3: NeoAgent Integration & Direct Login -->
+    <!-- Step 3: NeoAgent Integration & Passwordless Sign-In -->
     <section class="pane hidden" data-pane="3">
-      <h2>NeoAgent Desktop App & Direct Login</h2>
-      <p class="hint">The latest NeoAgent Linux desktop app (.deb) is baked into the ISO. Sign in below to pre-authenticate NeoAgent so it connects automatically on first boot (only the session token is stored, never your password).</p>
+      <h2>NeoAgent Desktop App & Sign-In</h2>
+      <p class="hint">Sign in passwordlessly by scanning a QR code or approving in your NeoAgent app (works natively with 2FA — no password ever enters the installer).</p>
       <div class="grid2">
         <label class="field">Release Channel
           <select id="neoagent_channel">
@@ -173,16 +180,38 @@
         <label class="toggle" style="margin-top:18px"><input type="checkbox" id="neoagent_auto_update" checked><div><strong>Auto-Update NeoAgent</strong><span>Check GitHub Releases periodically.</span></div></label>
       </div>
       <label class="toggle"><input type="checkbox" id="neoagent_pre_grant" checked><div><strong>Pre-Grant Full Desktop Permissions</strong><span>Automatically grant Screen, Mouse & Keyboard, Workspace Files, and Commands to NeoAgent.</span></div></label>
-      <div class="grid2">
-        <label class="field">NeoAgent Server URL (optional)<input type="text" id="na_server" placeholder="https://neoagent.example.com"></label>
-        <label class="field">NeoAgent Username<input type="text" id="na_user" placeholder="username"></label>
+
+      <div class="grid2" style="align-items:end">
+        <label class="field">NeoAgent Server URL (optional)
+          <input type="text" id="na_server" placeholder="https://neoagent.example.com">
+        </label>
+        <div style="margin-bottom:12px">
+          <button type="button" class="primary" id="btn-qr-start" style="width:100%">Sign In with NeoAgent (QR / App)</button>
+        </div>
       </div>
-      <div class="grid2">
-        <label class="field">NeoAgent Password<input type="password" id="na_pass" placeholder="never written to ISO"></label>
-        <label class="field hidden" id="totp-wrap">2FA Code<input type="text" id="na_totp" placeholder="6-digit code"></label>
+
+      <div id="qr-box" class="qr-box hidden">
+        <img id="qr-img" alt="NeoAgent Sign-In QR">
+        <div>
+          <strong style="font-size:14px">Approve in NeoAgent</strong>
+          <p class="hint" style="margin:4px 0 10px">Scan this QR code with the NeoAgent mobile app, or click below to approve directly in the NeoAgent desktop app on this computer.</p>
+          <button type="button" id="btn-open-app">Open in NeoAgent App</button>
+          <div id="qr-poll-msg" style="font-size:12px; color:var(--gold); margin-top:8px">Waiting for approval...</div>
+        </div>
       </div>
-      <button type="button" id="btn-na-login">Sign In & Seed Session</button>
       <div id="na-status"></div>
+
+      <details class="fallback">
+        <summary>Or sign in with username, password & 2FA (fallback)</summary>
+        <div class="grid2" style="margin-top:10px">
+          <label class="field">Username<input type="text" id="na_user" placeholder="username"></label>
+          <label class="field">Password<input type="password" id="na_pass" placeholder="never written to ISO"></label>
+        </div>
+        <div class="grid2" style="align-items:end">
+          <label class="field hidden" id="totp-wrap">2FA Code<input type="text" id="na_totp" placeholder="6-digit code"></label>
+          <div style="margin-bottom:12px"><button type="button" id="btn-na-login">Sign In</button></div>
+        </div>
+      </details>
     </section>
 
     <!-- Step 4: Agent Toolbelt -->
@@ -199,13 +228,18 @@
     <!-- Step 5: Build & Flash -->
     <section class="pane hidden" data-pane="5">
       <h2>Build Hybrid ISO & Optional USB Flash</h2>
-      <p class="hint">Downloads and verifies Ubuntu 26.04.1 (cached locally), bakes NeoAgent + NeoLabs OS branding, and outputs a hybrid ISO ready for VMs or bare-metal USB installation.</p>
+      <p class="hint">Downloads and verifies Ubuntu 26.04.1, bakes NeoAgent + NeoLabs OS branding, outputs a hybrid ISO, and cleans up automatically when done.</p>
+      <label class="toggle"><input type="checkbox" id="auto_cleanup" checked><div><strong>Auto-stop & clean up cache/temp files when finished</strong><span>Automatically removes the ~3 GB base ISO cache & temp files and closes the installer once flashed (or when you click Finish).</span></div></label>
       <button type="button" class="primary" id="btn-build">Build NeoLabs OS ISO</button>
       <div class="progress-wrap"><div class="progress-bar" id="prog-bar"></div></div>
       <div class="log" id="build-log">Ready to build.</div>
       <div class="creds hidden" id="creds-box"></div>
 
-      <div id="flash-box" class="hidden" style="margin-top:20px; border-top:1px solid var(--line); padding-top:16px">
+      <div id="done-actions" class="hidden" style="margin-top:12px; display:flex; gap:10px">
+        <button type="button" class="primary" id="btn-finish">Reveal ISO, Clean Up & Exit</button>
+      </div>
+
+      <div id="flash-box" class="hidden" style="margin-top:18px; border-top:1px solid var(--line); padding-top:14px">
         <h2 style="font-size:15px">Flash to USB Drive (Optional)</h2>
         <div class="grid2">
           <label class="field">External USB Drive<select id="usb-select"></select></label>
@@ -229,6 +263,9 @@
 <script>
 let step = 0;
 let naSession = "";
+let naUsername = "";
+let qrTimer = null;
+let qrLink = "";
 let builtISO = "";
 const totalSteps = 6;
 const $ = (id) => document.getElementById(id);
@@ -255,6 +292,60 @@ async function loadDefaults() {
   $('timezone').value = Intl.DateTimeFormat().resolvedOptions().timeZone || c.timezone;
 }
 
+$('btn-qr-start').onclick = async () => {
+  if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
+  $('na-status').className = '';
+  $('na-status').textContent = 'Requesting sign-in challenge...';
+  const res = await fetch('/api/neoagent/qr/start', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ server_url: $('na_server').value, device_label: 'NeoLabs OS (' + $('hostname').value + ')' })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $('na-status').className = 'status-err';
+    $('na-status').textContent = data.error || 'Could not start NeoAgent sign-in';
+    return;
+  }
+  $('na_server').value = data.server_url;
+  qrLink = data.qr_payload;
+  $('qr-img').src = data.qr_data_uri;
+  $('qr-box').classList.remove('hidden');
+  $('na-status').textContent = '';
+  $('qr-poll-msg').textContent = 'Waiting for approval...';
+
+  qrTimer = setInterval(async () => {
+    const pr = await fetch('/api/neoagent/qr/poll', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ server_url: data.server_url, challenge_id: data.challenge_id, poll_token: data.poll_token })
+    });
+    const pd = await pr.json();
+    if (!pr.ok) return;
+    if (pd.status === 'scanned') {
+      $('qr-poll-msg').textContent = 'Scanned — tap Approve in NeoAgent...';
+    } else if (pd.status === 'approved') {
+      clearInterval(qrTimer); qrTimer = null;
+      naSession = pd.session_cookie;
+      naUsername = pd.username || '';
+      $('qr-box').classList.add('hidden');
+      $('na-status').className = 'status-ok';
+      $('na-status').textContent = `✓ Signed in${naUsername ? ' as ' + naUsername : ''} — session ready for ISO seeding.`;
+    } else if (pd.status === 'declined' || pd.status === 'expired' || pd.status === 'cancelled') {
+      clearInterval(qrTimer); qrTimer = null;
+      $('qr-box').classList.add('hidden');
+      $('na-status').className = 'status-err';
+      $('na-status').textContent = 'Sign-in request ' + pd.status + '. Try again.';
+    }
+  }, 2000);
+};
+
+$('btn-open-app').onclick = async () => {
+  if (!qrLink) return;
+  await fetch('/api/neoagent/open-link', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ url: qrLink })
+  });
+};
+
 $('btn-na-login').onclick = async () => {
   $('na-status').className = '';
   $('na-status').textContent = 'Signing in...';
@@ -273,13 +364,16 @@ $('btn-na-login').onclick = async () => {
   }
   if (data.requires_2fa) {
     $('totp-wrap').classList.remove('hidden');
+    $('na_totp').focus();
     $('na-status').className = 'status-ok';
     $('na-status').textContent = data.message;
     return;
   }
   naSession = data.session_cookie;
+  naUsername = data.username || $('na_user').value;
   $('na_server').value = data.server_url;
   $('na_pass').value = '';
+  $('na_totp').value = '';
   $('na-status').className = 'status-ok';
   $('na-status').textContent = '✓ ' + data.message;
 };
@@ -288,6 +382,7 @@ $('btn-build').onclick = async () => {
   $('btn-build').disabled = true;
   $('build-log').textContent = 'Starting build...\n';
   $('creds-box').classList.add('hidden');
+  $('done-actions').classList.add('hidden');
   const payload = {
     arch: $('arch').value, boot_mode: $('boot_mode').value, output_dir: $('output_dir').value,
     gpu_profile: $('gpu_profile').value, install_audio: $('install_audio').checked,
@@ -296,7 +391,7 @@ $('btn-build').onclick = async () => {
     github_user: $('github_user').value, timezone: $('timezone').value, keyboard: $('keyboard').value,
     wifi_ssid: $('wifi_ssid').value, wifi_pass: $('wifi_pass').value, tailscale_authkey: $('tailscale_authkey').value,
     neoagent_channel: $('neoagent_channel').value, neoagent_auto_update: $('neoagent_auto_update').checked,
-    neoagent_server_url: $('na_server').value, neoagent_username: $('na_user').value,
+    neoagent_server_url: $('na_server').value, neoagent_username: naUsername || $('na_user').value,
     neoagent_session: naSession, neoagent_pre_grant: $('neoagent_pre_grant').checked,
     install_browsers: $('install_browsers').checked, install_media_ocr: $('install_media_ocr').checked,
     install_dev_stack: $('install_dev_stack').checked, install_docker: $('install_docker').checked,
@@ -324,11 +419,19 @@ $('btn-build').onclick = async () => {
         builtISO = ev.iso_path;
         $('creds-box').innerHTML = `<strong>Build Complete</strong><br>ISO: <code>${ev.iso_path}</code><br>SSH: <code>ssh ${payload.username}@${payload.hostname}.local</code> · Password: <code>${data.ssh_password}</code>`;
         $('creds-box').classList.remove('hidden');
+        $('done-actions').classList.remove('hidden');
         $('flash-box').classList.remove('hidden');
         refreshUSB();
       }
     }
   };
+};
+
+$('btn-finish').onclick = async () => {
+  await fetch('/api/finish', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ reveal_path: builtISO, remove_cache: $('auto_cleanup').checked })
+  });
 };
 
 async function refreshUSB() {
@@ -363,7 +466,17 @@ $('btn-flash').onclick = async () => {
     return;
   }
   $('flash-status').className = 'status-ok';
-  $('flash-status').textContent = '✓ Flashed cleanly to ' + data.device;
+  if ($('auto_cleanup').checked) {
+    $('flash-status').textContent = '✓ Flashed cleanly to ' + data.device + '! Cleaning up and closing in 3s...';
+    setTimeout(() => {
+      fetch('/api/finish', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ reveal_path: '', remove_cache: true })
+      });
+    }, 3000);
+  } else {
+    $('flash-status').textContent = '✓ Flashed cleanly to ' + data.device;
+  }
 };
 
 loadDefaults();

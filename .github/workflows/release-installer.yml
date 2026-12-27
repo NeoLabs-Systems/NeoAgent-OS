@@ -14,9 +14,12 @@ permissions:
   contents: write
 
 jobs:
-  test-and-release:
-    name: Test, Build All Platforms & Release
+  lint-and-test:
+    name: Lint OS Scripts & Run Tests
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -26,6 +29,11 @@ jobs:
         with:
           go-version-file: installer/go.mod
           cache-dependency-path: installer/go.mod
+
+      - name: Install WebKitGTK dev headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
 
       - name: Lint OS shell scripts
         run: |
@@ -50,37 +58,93 @@ jobs:
           echo "version=${BASE_VER}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Build portable installer binaries (all platforms)
-        working-directory: installer
-        env:
-          CGO_ENABLED: '0'
-        run: |
-          set -euo pipefail
-          mkdir -p ../dist
-          VER="${{ steps.meta.outputs.version }}"
-          TARGETS=(
-            "darwin/arm64"
-            "darwin/amd64"
-            "linux/amd64"
-            "linux/arm64"
-            "windows/amd64"
-            "windows/arm64"
-          )
-          for target in "${TARGETS[@]}"; do
-            GOOS="${target%/*}"
-            GOARCH="${target#*/}"
-            EXT=""
-            [ "$GOOS" = "windows" ] && EXT=".exe"
-            OUT="../dist/neolabs-os-installer-${GOOS}-${GOARCH}${EXT}"
-            echo "Building ${OUT}..."
-            GOOS="$GOOS" GOARCH="$GOARCH" go build \
-              -trimpath \
-              -ldflags "-s -w -X main.Version=${VER}" \
-              -o "$OUT" \
-              ./cmd/neolabs-os-installer
-          done
+  build-installer:
+    name: Build Portable Desktop App (${{ matrix.goos }}-${{ matrix.goarch }})
+    needs: lint-and-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            goos: darwin
+            goarch: arm64
+            ext: ''
+          - runner: macos-15
+            goos: darwin
+            goarch: amd64
+            ext: ''
+          - runner: ubuntu-24.04
+            goos: linux
+            goarch: amd64
+            ext: ''
+          - runner: ubuntu-24.04-arm
+            goos: linux
+            goarch: arm64
+            ext: ''
+          - runner: windows-latest
+            goos: windows
+            goarch: amd64
+            ext: '.exe'
+          - runner: windows-11-arm
+            goos: windows
+            goarch: arm64
+            ext: '.exe'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
-      - name: Package OS overlay & branding assets
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.mod
+
+      - name: Install Linux WebKitGTK headers
+        if: matrix.goos == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Build native desktop binary
+        working-directory: installer
+        shell: bash
+        env:
+          CGO_ENABLED: '1'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p ../dist
+          OUT="../dist/neolabs-os-installer-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
+          LDFLAGS="-s -w -X main.Version=${{ needs.lint-and-test.outputs.version }}"
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            LDFLAGS="${LDFLAGS} -H windowsgui"
+          fi
+          go build -trimpath -ldflags "$LDFLAGS" -o "$OUT" ./cmd/neolabs-os-installer
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/neolabs-os-installer-*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [lint-and-test, build-installer]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download built binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: installer-*
+          merge-multiple: true
+
+      - name: Package OS overlay & checksums
         run: |
           tar -czf dist/neolabs-os-assets.tar.gz os/
           (cd dist && sha256sum * > SHA256SUMS.txt)
@@ -90,8 +154,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
+          TAG="${{ needs.lint-and-test.outputs.tag }}"
           gh release create "$TAG" dist/* \
             --title "NeoLabs OS Installer ${TAG}" \
-            --notes "Portable NeoLabs OS desktop installer binaries for macOS, Linux, and Windows (x64 & ARM64), plus the OS overlay bundle." \
+            --notes "Portable native-window NeoLabs OS desktop installer binaries for macOS, Linux, and Windows (x64 & ARM64), plus the OS overlay bundle." \
             --latest

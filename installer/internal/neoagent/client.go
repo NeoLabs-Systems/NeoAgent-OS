@@ -3,15 +3,20 @@ package neoagent
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
 )
 
 const ReleasesRepo = "NeoLabs-Systems/NeoAgent"
@@ -24,7 +29,7 @@ type ReleaseAsset struct {
 	Size        int64  `json:"size"`
 }
 
-// LoginResult is returned when authenticating directly against a NeoAgent server.
+// LoginResult is returned when authenticating against a NeoAgent server.
 type LoginResult struct {
 	Requires2FA   bool   `json:"requires_2fa"`
 	SessionCookie string `json:"session_cookie,omitempty"`
@@ -33,14 +38,59 @@ type LoginResult struct {
 	Message       string `json:"message,omitempty"`
 }
 
+// QRChallenge holds an active passwordless NeoAgent QR/App sign-in challenge.
+type QRChallenge struct {
+	ChallengeID string `json:"challenge_id"`
+	PollToken   string `json:"poll_token"`
+	QRPayload   string `json:"qr_payload"`
+	QRDataURI   string `json:"qr_data_uri"`
+	ServerURL   string `json:"server_url"`
+	ExpiresAt   string `json:"expires_at,omitempty"`
+}
+
+// QRStatusResult represents the current state of a QR sign-in challenge.
+type QRStatusResult struct {
+	Status        string `json:"status"` // pending | scanned | approved | declined | expired | cancelled
+	SessionCookie string `json:"session_cookie,omitempty"`
+	Username      string `json:"username,omitempty"`
+	ServerURL     string `json:"server_url,omitempty"`
+	Message       string `json:"message,omitempty"`
+}
+
+// LoginSession preserves cookies across a two-step password + 2FA login flow.
+type LoginSession struct {
+	client *http.Client
+	jar    *cookiejar.Jar
+}
+
+// NewLoginSession creates an isolated HTTP client with a cookie jar for 2FA.
+func NewLoginSession() *LoginSession {
+	jar, _ := cookiejar.New(nil)
+	return &LoginSession{
+		jar:    jar,
+		client: &http.Client{Timeout: 15 * time.Second, Jar: jar},
+	}
+}
+
+func normalizeServerURL(raw string) (string, error) {
+	base := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if base == "" {
+		return "", fmt.Errorf("server URL is required")
+	}
+	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
+		base = "https://" + base
+	}
+	return base, nil
+}
+
 // FindLatestDeb queries GitHub Releases for the newest neoagent-linux-<arch>-<ver>.deb.
 func FindLatestDeb(ctx context.Context, arch, channel string) (*ReleaseAsset, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", ReleasesRepo)
+	endpoint := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", ReleasesRepo)
 	if channel == "beta" {
-		url = fmt.Sprintf("https://api.github.com/repos/%s/releases?per_page=15", ReleasesRepo)
+		endpoint = fmt.Sprintf("https://api.github.com/repos/%s/releases?per_page=15", ReleasesRepo)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -109,15 +159,158 @@ func FindLatestDeb(ctx context.Context, arch, channel string) (*ReleaseAsset, er
 	return nil, fmt.Errorf("no NeoAgent .deb found for arch=%s channel=%s", arch, channel)
 }
 
-// Login authenticates directly against a user's NeoAgent server and returns
-// the session cookie so the OS can be pre-seeded without storing the password.
-func Login(ctx context.Context, serverURL, username, password, totpCode string) (*LoginResult, error) {
-	base := strings.TrimRight(strings.TrimSpace(serverURL), "/")
-	if base == "" {
-		return nil, fmt.Errorf("server URL is required")
+// StartQRChallenge initiates a passwordless QR / App sign-in challenge on the
+// user's NeoAgent server (works natively with 2FA without entering a password).
+func StartQRChallenge(ctx context.Context, serverURL, deviceLabel string) (*QRChallenge, error) {
+	base, err := normalizeServerURL(serverURL)
+	if err != nil {
+		return nil, err
 	}
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		base = "https://" + base
+	if strings.TrimSpace(deviceLabel) == "" {
+		deviceLabel = "NeoLabs OS"
+	}
+
+	body, _ := json.Marshal(map[string]any{
+		"requestMetadata": map[string]any{
+			"deviceLabel": deviceLabel,
+			"platform":    "neolabs-os-installer",
+		},
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/auth/qr-login/challenge", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "neolabs-os-installer")
+
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("connect to NeoAgent server: %w", err)
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+	if resp.StatusCode >= 400 {
+		msg, _ := parsed["error"].(string)
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		return nil, fmt.Errorf("start QR sign-in failed: %s", msg)
+	}
+
+	challengeID, _ := parsed["challengeId"].(string)
+	pollToken, _ := parsed["pollToken"].(string)
+	qrPayload, _ := parsed["qrPayload"].(string)
+	expiresAt, _ := parsed["expiresAt"].(string)
+	if challengeID == "" || pollToken == "" || qrPayload == "" {
+		return nil, fmt.Errorf("server returned an incomplete QR login challenge")
+	}
+
+	pngBytes, err := qrcode.Encode(qrPayload, qrcode.Medium, 220)
+	if err != nil {
+		return nil, fmt.Errorf("render QR code: %w", err)
+	}
+
+	return &QRChallenge{
+		ChallengeID: challengeID,
+		PollToken:   pollToken,
+		QRPayload:   qrPayload,
+		QRDataURI:   "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes),
+		ServerURL:   base,
+		ExpiresAt:   expiresAt,
+	}, nil
+}
+
+// PollAndClaimQR checks the QR challenge status and, once approved, claims the
+// session cookie and username cleanly.
+func PollAndClaimQR(ctx context.Context, serverURL, challengeID, pollToken string) (*QRStatusResult, error) {
+	base, err := normalizeServerURL(serverURL)
+	if err != nil {
+		return nil, err
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+
+	payload, _ := json.Marshal(map[string]string{"token": pollToken})
+	statusURL := fmt.Sprintf("%s/api/auth/qr-login/challenge/%s/status", base, url.PathEscape(challengeID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, statusURL, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "neolabs-os-installer")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var st map[string]any
+	_ = json.Unmarshal(raw, &st)
+	if resp.StatusCode >= 400 {
+		msg, _ := st["error"].(string)
+		return nil, fmt.Errorf("check sign-in status: %s", msg)
+	}
+
+	status, _ := st["status"].(string)
+	if status != "approved" {
+		return &QRStatusResult{Status: status, ServerURL: base}, nil
+	}
+
+	claimURL := fmt.Sprintf("%s/api/auth/qr-login/challenge/%s/claim", base, url.PathEscape(challengeID))
+	claimReq, err := http.NewRequestWithContext(ctx, http.MethodPost, claimURL, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	claimReq.Header.Set("Content-Type", "application/json")
+	claimReq.Header.Set("User-Agent", "neolabs-os-installer")
+
+	claimResp, err := client.Do(claimReq)
+	if err != nil {
+		return nil, err
+	}
+	defer claimResp.Body.Close()
+
+	claimRaw, _ := io.ReadAll(io.LimitReader(claimResp.Body, 1<<20))
+	var claimBody map[string]any
+	_ = json.Unmarshal(claimRaw, &claimBody)
+	if claimResp.StatusCode >= 400 {
+		msg, _ := claimBody["error"].(string)
+		return nil, fmt.Errorf("claim sign-in session: %s", msg)
+	}
+
+	cookie := extractCookies(claimResp.Cookies())
+	if cookie == "" {
+		return nil, fmt.Errorf("QR sign-in approved, but server did not return a session cookie")
+	}
+
+	username := ""
+	if u, ok := claimBody["user"].(map[string]any); ok {
+		username, _ = u["username"].(string)
+	}
+	if username == "" {
+		username, _ = claimBody["username"].(string)
+	}
+
+	return &QRStatusResult{
+		Status:        "approved",
+		SessionCookie: cookie,
+		Username:      username,
+		ServerURL:     base,
+		Message:       "Approved via NeoAgent — session ready for ISO seeding.",
+	}, nil
+}
+
+// Login authenticates with username/password (and optional 2FA code) using a
+// persistent cookie jar so the 2FA step carries the pending login cookie.
+func (s *LoginSession) Login(ctx context.Context, serverURL, username, password, totpCode string) (*LoginResult, error) {
+	base, err := normalizeServerURL(serverURL)
+	if err != nil {
+		return nil, err
 	}
 
 	endpoint := base + "/api/auth/login"
@@ -127,7 +320,9 @@ func Login(ctx context.Context, serverURL, username, password, totpCode string) 
 	}
 	if strings.TrimSpace(totpCode) != "" {
 		endpoint = base + "/api/auth/login/2fa"
-		payload["code"] = strings.TrimSpace(totpCode)
+		payload = map[string]string{
+			"code": strings.TrimSpace(totpCode),
+		}
 	}
 
 	raw, _ := json.Marshal(payload)
@@ -138,8 +333,7 @@ func Login(ctx context.Context, serverURL, username, password, totpCode string) 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "neolabs-os-installer")
 
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("connect to NeoAgent server: %w", err)
 	}
@@ -162,28 +356,43 @@ func Login(ctx context.Context, serverURL, username, password, totpCode string) 
 			Requires2FA: true,
 			ServerURL:   base,
 			Username:    username,
-			Message:     "Two-factor authentication code required.",
+			Message:     "Enter your 6-digit 2FA code to finish signing in.",
 		}, nil
 	}
 
-	// Extract session cookie from Set-Cookie headers
-	var cookies []string
-	for _, c := range resp.Cookies() {
-		if c.Value != "" {
-			cookies = append(cookies, fmt.Sprintf("%s=%s", c.Name, c.Value))
+	cookie := extractCookies(resp.Cookies())
+	if cookie == "" {
+		if u, err := url.Parse(base); err == nil {
+			cookie = extractCookies(s.jar.Cookies(u))
 		}
 	}
-	if len(cookies) == 0 {
+	if cookie == "" {
 		return nil, fmt.Errorf("login succeeded but server did not return a session cookie")
+	}
+
+	if u, ok := parsed["user"].(map[string]any); ok {
+		if un, _ := u["username"].(string); un != "" {
+			username = un
+		}
 	}
 
 	return &LoginResult{
 		Requires2FA:   false,
-		SessionCookie: strings.Join(cookies, "; "),
+		SessionCookie: cookie,
 		Username:      username,
 		ServerURL:     base,
 		Message:       "Signed in cleanly — session cookie ready for ISO seeding.",
 	}, nil
+}
+
+func extractCookies(list []*http.Cookie) string {
+	var parts []string
+	for _, c := range list {
+		if c.Value != "" {
+			parts = append(parts, fmt.Sprintf("%s=%s", c.Name, c.Value))
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // WriteSeedFiles writes NeoAgent's Linux shared_preferences.json and

@@ -9,8 +9,11 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/config"
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/flash"
@@ -25,17 +28,20 @@ var assetsFS embed.FS
 type Server struct {
 	version string
 
-	mu         sync.Mutex
-	building   bool
-	lastResult *iso.BuildResult
-	events     []iso.ProgressEvent
-	subs       map[chan iso.ProgressEvent]struct{}
+	mu           sync.Mutex
+	building     bool
+	lastResult   *iso.BuildResult
+	events       []iso.ProgressEvent
+	subs         map[chan iso.ProgressEvent]struct{}
+	loginSession *neoagent.LoginSession
+	closeWin     func()
 }
 
 func NewServer(version string) *Server {
 	return &Server{
-		version: version,
-		subs:    make(map[chan iso.ProgressEvent]struct{}),
+		version:      version,
+		subs:         make(map[chan iso.ProgressEvent]struct{}),
+		loginSession: neoagent.NewLoginSession(),
 	}
 }
 
@@ -50,26 +56,48 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 	subFS, _ := fs.Sub(assetsFS, "assets")
 	mux.Handle("/", http.FileServer(http.FS(subFS)))
 	mux.HandleFunc("/api/defaults", s.handleDefaults)
+	mux.HandleFunc("/api/neoagent/qr/start", s.handleQRStart)
+	mux.HandleFunc("/api/neoagent/qr/poll", s.handleQRPoll)
+	mux.HandleFunc("/api/neoagent/open-link", s.handleOpenNeoAgentLink)
 	mux.HandleFunc("/api/neoagent/login", s.handleNeoAgentLogin)
 	mux.HandleFunc("/api/usb/drives", s.handleUSBDrives)
 	mux.HandleFunc("/api/build", s.handleBuild)
 	mux.HandleFunc("/api/build/events", s.handleBuildEvents)
 	mux.HandleFunc("/api/flash", s.handleFlash)
+	mux.HandleFunc("/api/finish", s.handleFinish)
 
 	srv := &http.Server{Handler: mux}
-	go func() {
-		<-ctx.Done()
+	defer func() {
+		iso.CleanupTemporaryFiles(false)
 		_ = srv.Close()
 	}()
 
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
 	fmt.Printf("NeoLabs OS Installer (%s) running at %s\n", s.version, url)
-	if openWindow {
-		openAppWindow(url)
+
+	if !openWindow {
+		select {
+		case <-ctx.Done():
+			return nil
+		case err := <-errCh:
+			return err
+		}
 	}
-	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
-		return err
-	}
-	return nil
+
+	// Blocks on the main OS thread until the native desktop window closes or
+	// /api/finish triggers auto-close.
+	return runNativeWindow(ctx, url, func(closeFn func()) {
+		s.mu.Lock()
+		s.closeWin = closeFn
+		s.mu.Unlock()
+	})
 }
 
 func (s *Server) handleDefaults(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +110,65 @@ func (s *Server) handleDefaults(w http.ResponseWriter, r *http.Request) {
 		"host_os": runtime.GOOS,
 		"config":  cfg,
 	})
+}
+
+func (s *Server) handleQRStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ServerURL   string `json:"server_url"`
+		DeviceLabel string `json:"device_label"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	ch, err := neoagent.StartQRChallenge(r.Context(), req.ServerURL, req.DeviceLabel)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, ch)
+}
+
+func (s *Server) handleQRPoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ServerURL   string `json:"server_url"`
+		ChallengeID string `json:"challenge_id"`
+		PollToken   string `json:"poll_token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	res, err := neoagent.PollAndClaimQR(r.Context(), req.ServerURL, req.ChallengeID, req.PollToken)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleOpenNeoAgentLink(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !strings.HasPrefix(req.URL, "neoagent://") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid neoagent:// link"})
+		return
+	}
+	openExternal(req.URL)
+	writeJSON(w, http.StatusOK, map[string]bool{"opened": true})
 }
 
 func (s *Server) handleNeoAgentLogin(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +186,15 @@ func (s *Server) handleNeoAgentLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	res, err := neoagent.Login(r.Context(), req.ServerURL, req.Username, req.Password, req.TOTPCode)
+
+	s.mu.Lock()
+	if strings.TrimSpace(req.TOTPCode) == "" || s.loginSession == nil {
+		s.loginSession = neoagent.NewLoginSession()
+	}
+	sess := s.loginSession
+	s.mu.Unlock()
+
+	res, err := sess.Login(r.Context(), req.ServerURL, req.Username, req.Password, req.TOTPCode)
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
@@ -234,6 +329,37 @@ func (s *Server) handleFlash(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"flashed": true, "device": req.Device})
 }
 
+// handleFinish cleans up temporary files (and optionally the cached base ISO),
+// reveals the output ISO in the OS file manager, and closes the native window.
+func (s *Server) handleFinish(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		RevealPath  string `json:"reveal_path"`
+		RemoveCache bool   `json:"remove_cache"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	if strings.TrimSpace(req.RevealPath) != "" {
+		revealFile(req.RevealPath)
+	}
+	iso.CleanupTemporaryFiles(req.RemoveCache)
+
+	writeJSON(w, http.StatusOK, map[string]bool{"closing": true})
+
+	s.mu.Lock()
+	closeFn := s.closeWin
+	s.mu.Unlock()
+	if closeFn != nil {
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			closeFn()
+		}()
+	}
+}
+
 func (s *Server) publish(ev iso.ProgressEvent) {
 	s.mu.Lock()
 	s.events = append(s.events, ev)
@@ -252,19 +378,24 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func openAppWindow(url string) {
+func openExternal(target string) {
 	switch runtime.GOOS {
 	case "darwin":
-		_ = exec.Command("open", url).Start()
+		_ = exec.Command("open", target).Start()
 	case "linux":
-		for _, bin := range []string{"google-chrome", "chromium", "chromium-browser"} {
-			if p, err := exec.LookPath(bin); err == nil {
-				_ = exec.Command(p, "--app="+url).Start()
-				return
-			}
-		}
-		_ = exec.Command("xdg-open", url).Start()
+		_ = exec.Command("xdg-open", target).Start()
 	case "windows":
-		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
+	}
+}
+
+func revealFile(path string) {
+	switch runtime.GOOS {
+	case "darwin":
+		_ = exec.Command("open", "-R", path).Start()
+	case "linux":
+		_ = exec.Command("xdg-open", filepath.Dir(path)).Start()
+	case "windows":
+		_ = exec.Command("explorer", "/select,"+path).Start()
 	}
 }
