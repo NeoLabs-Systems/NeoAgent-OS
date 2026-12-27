@@ -1,4 +1,4 @@
-# NeoLabs OS — Architecture & Implementation Plan
+# NeoAgent OS — Architecture & Implementation Plan
 
 > **A lightweight, agent-first Linux desktop operating system branded by NeoLabs, built to run autonomous AI agents with minimal friction and NeoAgent pre-installed.**
 
@@ -6,15 +6,15 @@
 
 ## 1. Vision & Goals
 
-NeoLabs OS is a dedicated, lightweight desktop operating system designed specifically for running AI agents (in virtual machines or on dedicated hardware) without the constant permission prompts, sleep interruptions, sandbox restrictions, and desktop bloat of consumer operating systems.
+NeoAgent OS is a dedicated, lightweight desktop operating system designed specifically for running AI agents (in virtual machines or on dedicated hardware) without the constant permission prompts, sleep interruptions, sandbox restrictions, and desktop bloat of consumer operating systems.
 
 ### Core Principles
-1. **Unrestricted by Design (Machine-as-Sandbox):** The OS itself is the boundary. Agents running inside NeoLabs OS get passwordless `sudo`, relaxed Polkit rules, unprivileged user namespaces (for Chromium, Playwright, and Electron), raised kernel/file limits, and zero sleep/suspend interruptions.
+1. **Unrestricted by Design (Machine-as-Sandbox):** The OS itself is the boundary. Agents running inside NeoAgent OS get passwordless `sudo`, relaxed Polkit rules, unprivileged user namespaces (for Chromium, Playwright, and Electron), raised kernel/file limits, and zero sleep/suspend interruptions.
 2. **Ultra-Lightweight, Modern NeoLabs Desktop:** Built on bleeding-edge **Ubuntu 26.04 Server (minimal)** with zero `snapd` or desktop bloat, topped with a finely styled **X11 + Openbox + tint2** desktop in the NeoLabs visual identity.
 3. **NeoAgent First-Class Citizen:** Ships with the latest **NeoAgent Linux Desktop App** (`.deb`, desktop-only, non-server) baked in from `NeoLabs-Systems/NeoAgent` GitHub Releases, with optional pre-authentication & pre-granted device permissions right from the installer, plus an optional auto-updater.
 4. **Portable Cross-Platform Installer App:** A standalone, portable **Go desktop app** (macOS, Linux, Windows — built and released on every change via GitHub Actions) that walks the user through every option, builds a customized bootable hybrid `.iso` (for VMs and bare metal), and optionally flashes & verifies a USB drive.
 5. **Multi-Architecture Ready:** Designed for **x86_64 (`amd64`)** and **ARM64 (`arm64`)** from the start (tracked alongside ARM64 Linux `.deb` support in `NeoLabs-Systems/NeoAgent`).
-6. **Future Cloud Computer Replacement:** Designed so NeoLabs OS can later replace the installable guest VM image inside NeoAgent itself.
+6. **Future Cloud Computer Replacement:** Designed so NeoAgent OS can later replace the installable guest VM image inside NeoAgent itself.
 
 ---
 
@@ -71,9 +71,9 @@ Matches the NeoLabs design language:
 
 ## 4. Agent-First System Configuration
 
-* **Passwordless `sudo`:** Main user has `NOPASSWD: ALL` in `/etc/sudoers.d/neolabs-os`.
+* **Passwordless `sudo`:** Main user has `NOPASSWD: ALL` in `/etc/sudoers.d/neoagent-os`.
 * **Relaxed Polkit:** Removes interactive GUI password prompts that stall autonomous agents.
-* **Kernel & Resource Limits (`/etc/sysctl.d/90-neolabs.conf`, `/etc/security/limits.d/90-neolabs.conf`):**
+* **Kernel & Resource Limits (`/etc/sysctl.d/90-neoagent.conf`, `/etc/security/limits.d/90-neoagent.conf`):**
   * Unprivileged user namespaces enabled (`kernel.apparmor_restrict_unprivileged_userns=0`) so Chromium, Playwright, and Electron run cleanly.
   * Raised `fs.inotify.max_user_watches`, `max_user_instances`, and `nofile` limits for dev servers and large repos.
   * Auto-reboot on kernel panic (`kernel.panic=10`).
@@ -84,7 +84,7 @@ Matches the NeoLabs design language:
   * Generates a strong **random per-build SSH password** (displayed clearly at the end of the installer and saved locally to a credentials summary — never a hardcoded global password).
   * Optional SSH public key import (local `~/.ssh/*.pub` or GitHub `https://github.com/<user>.keys`).
 * **Optional Tailscale:** Supports one-time Tailscale auth keys for instant remote access.
-* **Self-Documenting Box:** `/etc/neolabs-os/AGENTS.md` describes installed tools, display environment, permissions, and conventions so any agent on the machine immediately knows how to operate it.
+* **Self-Documenting Box:** `/etc/neoagent-os/AGENTS.md` describes installed tools, display environment, permissions, and conventions so any agent on the machine immediately knows how to operate it.
 
 ---
 
@@ -93,7 +93,7 @@ Matches the NeoLabs design language:
 * **Desktop App Only (Non-Server):** Installs the NeoAgent Flutter Linux desktop app (`neoagent-linux-<arch>-<version>.deb`) and its dependencies (`libgtk-3-0t64`, `libkeybinder-3.0-0`, `libayatana-appindicator3-1`, `xdotool`, `gnome-screenshot`).
 * **Channel Selection:** Users choose **Stable** or **Beta** releases from `NeoLabs-Systems/NeoAgent`.
 * **Baked at Build Time:** The installer fetches the latest `.deb` from GitHub Releases and bakes it into the ISO so the app is ready immediately on boot (even offline).
-* **Optional Auto-Updater:** A toggleable systemd user service/timer (`neolabs-neoagent-update.timer`) checks `NeoLabs-Systems/NeoAgent` GitHub Releases on the chosen channel and updates the `.deb` cleanly.
+* **Optional Auto-Updater:** A toggleable systemd user service/timer (`neoagent-app-update.timer`) checks `NeoLabs-Systems/NeoAgent` GitHub Releases on the chosen channel and updates the `.deb` cleanly.
 * **Direct NeoAgent Login in the Installer (Zero In-OS Setup):**
   * During ISO configuration, the user can optionally sign into their NeoAgent server (URL + username/password, with 2FA support).
   * The installer authenticates directly against the server's `/api/auth/login` endpoint on the host machine and obtains a **session cookie** — the raw NeoAgent password is **never** written to the ISO.
@@ -122,7 +122,7 @@ Matches the NeoLabs design language:
    * Boots straight into Ubuntu `autoinstall` with zero prompts.
    * **Safety Guard:** Automatically installs only onto an empty internal disk; if existing partitions/filesystems are detected, it halts and shows the disk name unless the user explicitly selects the **ERASE & Install** GRUB entry.
 2. **Interactive / GRUB-Menu Mode (Optional):**
-   * Presents a branded NeoLabs GRUB menu with choices (e.g., *Install NeoLabs OS*, *ERASE Disk & Install NeoLabs OS*, *Rescue Shell*) and configurable boot timeout.
+   * Presents a branded NeoLabs GRUB menu with choices (e.g., *Install NeoAgent OS*, *ERASE Disk & Install NeoAgent OS*, *Rescue Shell*) and configurable boot timeout.
 
 ---
 
@@ -131,9 +131,9 @@ Matches the NeoLabs design language:
 Rather than a browser-only page (which cannot natively repack 3 GB ISOs or flash raw USB block devices), the installer is a **portable, single-binary Go desktop application** for **macOS (`arm64`, `amd64`)**, **Linux (`amd64`, `arm64`)**, and **Windows (`amd64`, `arm64`)**.
 
 ### Tech Stack
-* **Go** backend (ISO download with resume + SHA256 verification, GitHub Releases fetching for NeoAgent & NeoLabs OS assets, NeoAgent `/api/auth/login` token exchange, ISO repacking, raw USB flashing + byte-for-byte verification).
+* **Go** backend (ISO download with resume + SHA256 verification, GitHub Releases fetching for NeoAgent & NeoAgent OS assets, NeoAgent `/api/auth/login` token exchange, ISO repacking, raw USB flashing + byte-for-byte verification).
 * **Wails v2** (or embedded native webview) frontend styled with the exact NeoLabs dark-forest/gold design system — compiles to a portable executable per platform with no runtime installer needed.
-* **Assumes Public Repo:** Fetches OS overlay/layer/release metadata from `https://github.com/NeoLabs-Systems/NeoLabs-OS` (public release URLs) and NeoAgent `.deb` packages from `https://github.com/NeoLabs-Systems/NeoAgent`.
+* **Assumes Public Repo:** Fetches OS overlay/layer/release metadata from `https://github.com/NeoLabs-Systems/NeoAgent-OS` (public release URLs) and NeoAgent `.deb` packages from `https://github.com/NeoLabs-Systems/NeoAgent`.
 
 ### Installer Wizard Flow
 1. **Target & Mode:** Architecture (`amd64` / `arm64`), Target profile (VM vs. Bare Metal), Boot mode (Unattended Recommended vs. GRUB Menu).
@@ -154,7 +154,7 @@ Rather than a browser-only page (which cannot natively repack 3 GB ISOs or flash
 ## 9. Repository Layout
 
 ```text
-NeoLabs-OS/
+NeoAgent-OS/
 ├── .github/
 │   └── workflows/
 │       ├── release-installer.yml   # Builds & releases portable Go installer apps on every change
@@ -173,7 +173,7 @@ NeoLabs-OS/
 │   ├── overlay/                    # Root filesystem overlay (/etc, /usr/local, systemd units)
 │   ├── branding/                   # GRUB theme, Plymouth splash, Openbox, tint2, Rofi, GTK, wallpapers
 │   └── packages/                   # Modular package profiles (core, gpu, audio, dev, browsers, agents)
-├── scripts/                        # Local QEMU VM test runner, layer builder, neolabs-doctor
+├── scripts/                        # Local QEMU VM test runner, layer builder, neoagent-doctor
 ├── docs/                           # User guide, VM guide, security model, AGENTS.md
 ├── PLAN.md
 └── README.md

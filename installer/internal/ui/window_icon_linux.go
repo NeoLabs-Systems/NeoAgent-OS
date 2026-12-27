@@ -21,7 +21,7 @@ func applyWindowIcon(pngBytes []byte) {
 	if len(pngBytes) == 0 {
 		return
 	}
-	f, err := os.CreateTemp("", "neolabs-os-icon-*.png")
+	f, err := os.CreateTemp("", "neoagent-os-icon-*.png")
 	if err != nil {
 		return
 	}

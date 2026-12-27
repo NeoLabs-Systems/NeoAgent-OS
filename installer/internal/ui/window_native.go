@@ -44,7 +44,7 @@ func runNativeWindow(ctx context.Context, url string, onReady func(closeWin func
 	}
 
 	applyWindowIcon(appIconPNG)
-	w.SetTitle("NeoLabs OS Installer")
+	w.SetTitle("NeoAgent OS Installer")
 	w.SetSize(880, 740, webview.HintNone)
 	w.Navigate(url)
 

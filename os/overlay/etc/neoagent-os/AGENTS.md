@@ -1,6 +1,6 @@
-# NeoLabs OS — Agent Environment Guide
+# NeoAgent OS — Agent Environment Guide
 
-You are running on **NeoLabs OS**, a lightweight Ubuntu 26.04 X11 desktop built specifically for autonomous agents.
+You are running on **NeoAgent OS**, a lightweight Ubuntu 26.04 X11 desktop built specifically for autonomous agents.
 
 ## Key Facts
 - **Permissions:** Passwordless `sudo` is enabled for the primary user; Polkit GUI auth dialogs are disabled.
@@ -13,4 +13,4 @@ You are running on **NeoLabs OS**, a lightweight Ubuntu 26.04 X11 desktop built 
 - **Always-On:** Suspend, hibernation, lid-switch sleep, and X11 DPMS screen blanking are disabled.
 - **Storage:** `/tmp` is disk-backed (not RAM-limited).
 - **Packages:** `snapd` is disabled; use `apt-get` or language package managers (`uv`, `pnpm`, `bun`, `cargo`, `go`) freely if you need additional tools.
-- **Diagnostics:** Run `neolabs-doctor` to inspect system health, display state, and NeoAgent status.
+- **Diagnostics:** Run `neoagent-doctor` to inspect system health, display state, and NeoAgent status.

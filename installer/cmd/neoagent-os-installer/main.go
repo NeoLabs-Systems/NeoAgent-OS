@@ -9,9 +9,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/config"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/iso"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/ui"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/config"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/iso"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/ui"
 )
 
 // Version is overridden at build time via -ldflags "-X main.Version=...".
@@ -27,7 +27,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Printf("neolabs-os-installer %s\n", Version)
+		fmt.Printf("neoagent-os-installer %s\n", Version)
 		return
 	}
 

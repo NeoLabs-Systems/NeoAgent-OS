@@ -1,4 +1,4 @@
-module github.com/NeoLabs-Systems/NeoLabs-OS/installer
+module github.com/NeoLabs-Systems/NeoAgent-OS/installer
 
 go 1.24
 

@@ -1,11 +1,11 @@
 #!/bin/sh
-# NeoLabs OS early-command: selects the target internal disk and enforces
-# empty-disk safety unless `neolabs.erase=1` is explicitly passed on the kernel
+# NeoAgent OS early-command: selects the target internal disk and enforces
+# empty-disk safety unless `neoagent.erase=1` is explicitly passed on the kernel
 # command line (via the ERASE GRUB entry).
 set -eu
 
 ERASE=0
-if grep -qw 'neolabs.erase=1' /proc/cmdline; then
+if grep -qw 'neoagent.erase=1' /proc/cmdline; then
   ERASE=1
 fi
 
@@ -37,7 +37,7 @@ for dev in /sys/block/*; do
 done
 
 if [ -z "$BEST_DISK" ]; then
-  echo "NeoLabs OS: No internal disk >= 20 GiB found." >&2
+  echo "NeoAgent OS: No internal disk >= 20 GiB found." >&2
   exit 1
 fi
 
@@ -52,16 +52,16 @@ done
 
 if [ "$HAS_DATA" -eq 1 ]; then
   if [ "$ERASE" -ne 1 ]; then
-    echo "NeoLabs OS: Refusing to overwrite non-empty disk $BEST_DISK." >&2
-    echo "Reboot and select 'ERASE Disk & Install NeoLabs OS' in the boot menu." >&2
+    echo "NeoAgent OS: Refusing to overwrite non-empty disk $BEST_DISK." >&2
+    echo "Reboot and select 'ERASE Disk & Install NeoAgent OS' in the boot menu." >&2
     exit 1
   fi
   if [ "$COUNT" -gt 1 ]; then
-    echo "NeoLabs OS: ERASE mode requires exactly one internal disk (found $COUNT:$CANDIDATES)." >&2
+    echo "NeoAgent OS: ERASE mode requires exactly one internal disk (found $COUNT:$CANDIDATES)." >&2
     echo "Disconnect extra drives before using ERASE mode." >&2
     exit 1
   fi
 fi
 
-echo "NeoLabs OS: Selected target disk $BEST_DISK (erase=$ERASE)"
+echo "NeoAgent OS: Selected target disk $BEST_DISK (erase=$ERASE)"
 sed -i "s|@DISK@|$BEST_DISK|g" /autoinstall.yaml

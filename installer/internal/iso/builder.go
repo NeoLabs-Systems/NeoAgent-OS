@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/config"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/githubauth"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/neoagent"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/config"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/githubauth"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/neoagent"
 )
 
-const OSReleasesRepo = "NeoLabs-Systems/NeoLabs-OS"
+const OSReleasesRepo = "NeoLabs-Systems/NeoAgent-OS"
 
 // BaseISO describes an official Ubuntu 26.04.1 Server ISO image.
 type BaseISO struct {
@@ -72,7 +72,7 @@ type BuildResult struct {
 	NeoAgentDeb string `json:"neoagent_deb"`
 }
 
-// Build creates a customized, bootable NeoLabs OS hybrid ISO image.
+// Build creates a customized, bootable NeoAgent OS hybrid ISO image.
 func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)) (*BuildResult, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -97,14 +97,14 @@ func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)
 	outDir := cfg.OutputDir
 	if strings.TrimSpace(outDir) == "" {
 		home, _ := os.UserHomeDir()
-		outDir = filepath.Join(home, "NeoLabs-OS-Builds")
+		outDir = filepath.Join(home, "NeoAgent-OS-Builds")
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, err
 	}
 
-	// Step 1: Locate or fetch NeoLabs OS assets (os/ directory)
-	emit(ProgressEvent{Step: "assets", Percent: 5, Message: "Preparing NeoLabs OS overlay and branding assets..."})
+	// Step 1: Locate or fetch NeoAgent OS assets (os/ directory)
+	emit(ProgressEvent{Step: "assets", Percent: 5, Message: "Preparing NeoAgent OS overlay and branding assets..."})
 	osDir, err := resolveOSAssets(ctx, cacheDir, emit)
 	if err != nil {
 		return nil, err
@@ -132,7 +132,7 @@ func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)
 
 	// Step 4: Stage /neolabs overlay, rendered autoinstall.yaml, grub.cfg, and optional NeoAgent seed
 	emit(ProgressEvent{Step: "stage", Percent: 70, Message: "Staging autoinstall config, branding, and NeoAgent package..."})
-	stageDir, err := os.MkdirTemp("", "neolabs-os-stage-*")
+	stageDir, err := os.MkdirTemp("", "neoagent-os-stage-*")
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)
 	if err := os.WriteFile(filepath.Join(neolabsStage, "user-data"), []byte("#cloud-config\nautoinstall:\n"+indentYAML(autoinstall)), 0o600); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(neolabsStage, "meta-data"), []byte("instance-id: neolabs-os\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(neolabsStage, "meta-data"), []byte("instance-id: neoagent-os\n"), 0o644); err != nil {
 		return nil, err
 	}
 
@@ -250,7 +250,7 @@ func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)
 	}
 
 	// Step 5: Repack ISO with xorriso
-	outISO := filepath.Join(outDir, fmt.Sprintf("neolabs-os-%s-%s.iso", cfg.Arch, time.Now().Format("20060102-1504")))
+	outISO := filepath.Join(outDir, fmt.Sprintf("neoagent-os-%s-%s.iso", cfg.Arch, time.Now().Format("20060102-1504")))
 	emit(ProgressEvent{Step: "xorriso", Percent: 82, Message: fmt.Sprintf("Building hybrid ISO (%s)...", filepath.Base(outISO))})
 
 	cmd := exec.CommandContext(ctx, "xorriso",
@@ -267,14 +267,14 @@ func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)
 
 	// Save credentials summary alongside ISO (0600)
 	credsPath := strings.TrimSuffix(outISO, ".iso") + "-credentials.txt"
-	creds := fmt.Sprintf("NeoLabs OS Build Credentials\nISO: %s\nArch: %s\nHostname: %s\nUsername: %s\nSSH Password: %s\nNeoAgent: %s (%s)\n",
+	creds := fmt.Sprintf("NeoAgent OS Build Credentials\nISO: %s\nArch: %s\nHostname: %s\nUsername: %s\nSSH Password: %s\nNeoAgent: %s (%s)\n",
 		outISO, cfg.Arch, cfg.Hostname, cfg.Username, cfg.SSHPassword, debAsset.Name, cfg.NeoAgentChannel)
 	_ = os.WriteFile(credsPath, []byte(creds), 0o600)
 
 	emit(ProgressEvent{
 		Step:    "done",
 		Percent: 100,
-		Message: "NeoLabs OS ISO is ready!",
+		Message: "NeoAgent OS ISO is ready!",
 		Done:    true,
 		ISOPath: outISO,
 	})
@@ -294,13 +294,13 @@ func defaultCacheDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "neolabs-os"), nil
+	return filepath.Join(base, "neoagent-os"), nil
 }
 
 // resolveOSAssets prefers a local repo checkout's os/ directory if present,
-// otherwise downloads the public neolabs-os-assets.tar.gz from GitHub Releases.
+// otherwise downloads the public neoagent-os-assets.tar.gz from GitHub Releases.
 func resolveOSAssets(ctx context.Context, cacheDir string, emit func(ProgressEvent)) (string, error) {
-	if envDir := os.Getenv("NEOLABS_OS_ASSETS_DIR"); envDir != "" {
+	if envDir := os.Getenv("NEOAGENT_OS_ASSETS_DIR"); envDir != "" {
 		if _, err := os.Stat(filepath.Join(envDir, "autoinstall")); err == nil {
 			return envDir, nil
 		}
@@ -318,11 +318,11 @@ func resolveOSAssets(ctx context.Context, cacheDir string, emit func(ProgressEve
 		}
 	}
 
-	// Download public release assets tarball from NeoLabs-Systems/NeoLabs-OS
-	tarPath := filepath.Join(cacheDir, "neolabs-os-assets.tar.gz")
+	// Download public release assets tarball from NeoLabs-Systems/NeoAgent-OS
+	tarPath := filepath.Join(cacheDir, "neoagent-os-assets.tar.gz")
 	extractDir := filepath.Join(cacheDir, "os-assets")
-	url := fmt.Sprintf("https://github.com/%s/releases/latest/download/neolabs-os-assets.tar.gz", OSReleasesRepo)
-	emit(ProgressEvent{Step: "assets", Percent: 8, Message: "Downloading NeoLabs OS overlay bundle from GitHub Releases..."})
+	url := fmt.Sprintf("https://github.com/%s/releases/latest/download/neoagent-os-assets.tar.gz", OSReleasesRepo)
+	emit(ProgressEvent{Step: "assets", Percent: 8, Message: "Downloading NeoAgent OS overlay bundle from GitHub Releases..."})
 	if err := downloadFile(ctx, url, tarPath, nil); err != nil {
 		return "", fmt.Errorf("could not locate local os/ directory or download %s: %w", url, err)
 	}
@@ -388,7 +388,7 @@ func downloadFile(ctx context.Context, url, dest string, onProgress func(done, t
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 	if offset > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
 	}

@@ -122,7 +122,7 @@ func FindLatestDeb(ctx context.Context, arch, channel string) (*ReleaseAsset, er
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 	req.Header.Set("Accept", "application/vnd.github+json")
 
 	client := &http.Client{Timeout: 25 * time.Second}
@@ -195,13 +195,13 @@ func StartQRChallenge(ctx context.Context, serverURL, deviceLabel string) (*QRCh
 		return nil, err
 	}
 	if strings.TrimSpace(deviceLabel) == "" {
-		deviceLabel = "NeoLabs OS"
+		deviceLabel = "NeoAgent OS"
 	}
 
 	body, _ := json.Marshal(map[string]any{
 		"requestMetadata": map[string]any{
 			"deviceLabel": deviceLabel,
-			"platform":    "neolabs-os-installer",
+			"platform":    "neoagent-os-installer",
 		},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/auth/qr-login/challenge", bytes.NewReader(body))
@@ -209,7 +209,7 @@ func StartQRChallenge(ctx context.Context, serverURL, deviceLabel string) (*QRCh
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	client := &http.Client{Timeout: 15 * time.Second}
 	resp, err := client.Do(req)
@@ -268,7 +268,7 @@ func PollAndClaimQR(ctx context.Context, serverURL, challengeID, pollToken strin
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -295,7 +295,7 @@ func PollAndClaimQR(ctx context.Context, serverURL, challengeID, pollToken strin
 		return nil, err
 	}
 	claimReq.Header.Set("Content-Type", "application/json")
-	claimReq.Header.Set("User-Agent", "neolabs-os-installer")
+	claimReq.Header.Set("User-Agent", "neoagent-os-installer")
 
 	claimResp, err := client.Do(claimReq)
 	if err != nil {
@@ -351,7 +351,7 @@ func (s *LoginSession) Verify2FA(ctx context.Context, serverURL, username, totpC
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -415,7 +415,7 @@ func ListAuthProviders(ctx context.Context, serverURL string) (string, []AuthPro
 	if err != nil {
 		return base, nil, err
 	}
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 	client := &http.Client{Timeout: 12 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -462,7 +462,7 @@ func (s *LoginSession) BeginOAuthLogin(ctx context.Context, serverURL, providerI
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -501,7 +501,7 @@ func (s *LoginSession) PollOAuthComplete(ctx context.Context, serverURL, state s
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	resp, err := s.client.Do(req)
 	if err != nil {

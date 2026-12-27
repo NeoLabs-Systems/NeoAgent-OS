@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NeoLabs OS Installer</title>
+<title>NeoAgent OS Installer</title>
 <link rel="icon" type="image/png" href="/icon.png">
 <style>
   :root {
@@ -88,7 +88,7 @@
     <div class="brand">
       <div class="logo">◈</div>
       <div>
-        <h1>NEOLABS OS</h1>
+        <h1>NEOAGENT OS</h1>
         <div class="sub">Lightweight Agent-First Linux Desktop Builder</div>
       </div>
     </div>
@@ -123,8 +123,8 @@
           </select>
         </label>
       </div>
-      <label class="field">Output Folder (leave empty for ~/NeoLabs-OS-Builds)
-        <input type="text" id="output_dir" placeholder="~/NeoLabs-OS-Builds">
+      <label class="field">Output Folder (leave empty for ~/NeoAgent-OS-Builds)
+        <input type="text" id="output_dir" placeholder="~/NeoAgent-OS-Builds">
       </label>
     </section>
 
@@ -149,7 +149,7 @@
       <h2>System Identity, SSH & Networking</h2>
       <p class="hint">SSH is enabled by default with a strong random password generated for this ISO, plus optional SSH keys and Tailscale.</p>
       <div class="grid2">
-        <label class="field">Hostname<input type="text" id="hostname" value="neolabs-os"></label>
+        <label class="field">Hostname<input type="text" id="hostname" value="neoagent-os"></label>
         <label class="field">Username<input type="text" id="username" value="neo"></label>
       </div>
       <div class="grid2" style="align-items:end">
@@ -236,9 +236,9 @@
     <!-- Step 5: Build & Flash -->
     <section class="pane hidden" data-pane="5">
       <h2>Build Hybrid ISO & Optional USB Flash</h2>
-      <p class="hint">Downloads and verifies Ubuntu 26.04.1, bakes NeoAgent + NeoLabs OS branding, outputs a hybrid ISO, and cleans up automatically when done.</p>
+      <p class="hint">Downloads and verifies Ubuntu 26.04.1, bakes NeoAgent + NeoAgent OS branding, outputs a hybrid ISO, and cleans up automatically when done.</p>
       <label class="toggle"><input type="checkbox" id="auto_cleanup" checked><div><strong>Auto-stop & clean up cache/temp files when finished</strong><span>Automatically removes the ~3 GB base ISO cache & temp files and closes the installer once flashed (or when you click Finish).</span></div></label>
-      <button type="button" class="primary" id="btn-build">Build NeoLabs OS ISO</button>
+      <button type="button" class="primary" id="btn-build">Build NeoAgent OS ISO</button>
       <div class="progress-wrap"><div class="progress-bar" id="prog-bar"></div></div>
       <div class="log" id="build-log">Ready to build.</div>
       <div class="creds hidden" id="creds-box"></div>
@@ -351,7 +351,7 @@ $('btn-qr-start').onclick = async () => {
   $('na-status').textContent = 'Requesting sign-in challenge...';
   const res = await fetch('/api/neoagent/qr/start', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ server_url: $('na_server').value, device_label: 'NeoLabs OS (' + $('hostname').value + ')' })
+    body: JSON.stringify({ server_url: $('na_server').value, device_label: 'NeoAgent OS (' + $('hostname').value + ')' })
   });
   const data = await res.json();
   if (!res.ok) {

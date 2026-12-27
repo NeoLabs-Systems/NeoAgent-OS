@@ -15,17 +15,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/config"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/flash"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/githubauth"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/iso"
-	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/neoagent"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/config"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/flash"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/githubauth"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/iso"
+	"github.com/NeoLabs-Systems/NeoAgent-OS/installer/internal/neoagent"
 )
 
 //go:embed assets/*
 var assetsFS embed.FS
 
-// Server hosts the embedded NeoLabs OS desktop installer UI on localhost.
+// Server hosts the embedded NeoAgent OS desktop installer UI on localhost.
 type Server struct {
 	version string
 
@@ -86,7 +86,7 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 		close(errCh)
 	}()
 
-	fmt.Printf("NeoLabs OS Installer (%s) running at %s\n", s.version, url)
+	fmt.Printf("NeoAgent OS Installer (%s) running at %s\n", s.version, url)
 
 	if !openWindow {
 		select {

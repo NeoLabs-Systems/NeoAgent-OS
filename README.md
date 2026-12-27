@@ -1,4 +1,4 @@
-# NeoLabs OS
+# NeoAgent OS
 
 **A lightweight, agent-first Linux desktop operating system by NeoLabs.**
 
@@ -13,13 +13,13 @@ Built on bleeding-edge **Ubuntu 26.04.1 Server (minimal)** with a NeoLabs-brande
 ## Quick Start (From Source)
 ```bash
 cd installer
-go run ./cmd/neolabs-os-installer
+go run ./cmd/neoagent-os-installer
 ```
 
 Headless CLI mode:
 ```bash
 cd installer
-go run ./cmd/neolabs-os-installer --headless --config my-config.json
+go run ./cmd/neoagent-os-installer --headless --config my-config.json
 ```
 
 See [`PLAN.md`](PLAN.md) for the full architecture and roadmap.

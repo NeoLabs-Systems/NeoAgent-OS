@@ -40,9 +40,9 @@ jobs:
           shellcheck \
             os/autoinstall/early.sh \
             os/autoinstall/late.sh \
-            os/overlay/usr/local/sbin/neolabs-firstboot \
-            os/overlay/usr/local/bin/neolabs-neoagent-update \
-            os/overlay/usr/local/bin/neolabs-doctor \
+            os/overlay/usr/local/sbin/neoagent-firstboot \
+            os/overlay/usr/local/bin/neoagent-app-update \
+            os/overlay/usr/local/bin/neoagent-doctor \
             os/branding/openbox/autostart
 
       - name: Run Go unit tests
@@ -115,18 +115,18 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p ../dist
-          OUT="../dist/neolabs-os-installer-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
+          OUT="../dist/neoagent-os-installer-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
           LDFLAGS="-s -w -X main.Version=${{ needs.lint-and-test.outputs.version }}"
           if [ "${{ matrix.goos }}" = "windows" ]; then
             LDFLAGS="${LDFLAGS} -H windowsgui"
           fi
-          go build -trimpath -ldflags "$LDFLAGS" -o "$OUT" ./cmd/neolabs-os-installer
+          go build -trimpath -ldflags "$LDFLAGS" -o "$OUT" ./cmd/neoagent-os-installer
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: dist/neolabs-os-installer-*
+          path: dist/neoagent-os-installer-*
           if-no-files-found: error
 
   publish-release:
@@ -146,7 +146,7 @@ jobs:
 
       - name: Package OS overlay & checksums
         run: |
-          tar -czf dist/neolabs-os-assets.tar.gz os/
+          tar -czf dist/neoagent-os-assets.tar.gz os/
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -lh dist/
 
@@ -156,6 +156,6 @@ jobs:
         run: |
           TAG="${{ needs.lint-and-test.outputs.tag }}"
           gh release create "$TAG" dist/* \
-            --title "NeoLabs OS Installer ${TAG}" \
-            --notes "Portable native-window NeoLabs OS desktop installer binaries for macOS, Linux, and Windows (x64 & ARM64), plus the OS overlay bundle." \
+            --title "NeoAgent OS Installer ${TAG}" \
+            --notes "Portable native-window NeoAgent OS desktop installer binaries for macOS, Linux, and Windows (x64 & ARM64), plus the OS overlay bundle." \
             --latest

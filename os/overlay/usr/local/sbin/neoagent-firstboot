@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# NeoLabs OS First-Boot Provisioner
-# Reads /etc/neolabs-os/profile.env and installs the selected hardware drivers,
+# NeoAgent OS First-Boot Provisioner
+# Reads /etc/neoagent-os/profile.env and installs the selected hardware drivers,
 # NeoLabs X11/Openbox desktop, baked NeoAgent .deb, optional toolbelt, optional
 # virtual displays, and Tailscale, then reboots cleanly into the desktop.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-LOG_FILE="/var/log/neolabs-firstboot.log"
+LOG_FILE="/var/log/neoagent-firstboot.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
-echo "=== NeoLabs OS First-Boot Provisioning ==="
+echo "=== NeoAgent OS First-Boot Provisioning ==="
 
-# Defaults (overridden by /etc/neolabs-os/profile.env)
+# Defaults (overridden by /etc/neoagent-os/profile.env)
 USERNAME="neo"
 GPU_PROFILE="minimal"       # minimal | mesa | nvidia
 INSTALL_AUDIO="0"           # 0 | 1
@@ -29,9 +29,9 @@ WIFI_SSID=""
 WIFI_PASS=""
 TAILSCALE_AUTHKEY=""
 
-if [ -f /etc/neolabs-os/profile.env ]; then
+if [ -f /etc/neoagent-os/profile.env ]; then
   # shellcheck disable=SC1091
-  . /etc/neolabs-os/profile.env
+  . /etc/neoagent-os/profile.env
 fi
 
 USER_HOME="/home/$USERNAME"
@@ -40,7 +40,7 @@ ARCH="$(dpkg --print-architecture)"
 # 1. Configure Wi-Fi if requested
 if [ -n "$WIFI_SSID" ] && [ -n "$WIFI_PASS" ]; then
   echo "[1/9] Configuring Wi-Fi ($WIFI_SSID)..."
-  cat > /etc/netplan/60-neolabs-wifi.yaml <<EOF
+  cat > /etc/netplan/60-neoagent-wifi.yaml <<EOF
 network:
   version: 2
   wifis:
@@ -53,7 +53,7 @@ network:
         "${WIFI_SSID}":
           password: "${WIFI_PASS}"
 EOF
-  chmod 0600 /etc/netplan/60-neolabs-wifi.yaml
+  chmod 0600 /etc/netplan/60-neoagent-wifi.yaml
   netplan apply || true
   sleep 4
 fi
@@ -149,20 +149,20 @@ fi
 
 # 6. Install NeoAgent Desktop App (.deb baked on ISO, or fetched from GitHub Releases)
 echo "[6/9] Installing NeoAgent Desktop App (channel=$NEOAGENT_CHANNEL)..."
-BAKED_DEB="$(find /var/cache/neolabs-os -maxdepth 1 -name 'neoagent-*.deb' 2>/dev/null | head -n 1 || true)"
+BAKED_DEB="$(find /var/cache/neoagent-os -maxdepth 1 -name 'neoagent-*.deb' 2>/dev/null | head -n 1 || true)"
 if [ -n "$BAKED_DEB" ] && [ -f "$BAKED_DEB" ]; then
   apt-get install -y "$BAKED_DEB" || { apt-get -f install -y && apt-get install -y "$BAKED_DEB"; }
 else
-  /usr/local/bin/neolabs-neoagent-update --channel "$NEOAGENT_CHANNEL" || true
+  /usr/local/bin/neoagent-app-update --channel "$NEOAGENT_CHANNEL" || true
 fi
 
 if [ "$NEOAGENT_AUTO_UPDATE" = "1" ]; then
-  systemctl enable neolabs-neoagent-update.timer || true
+  systemctl enable neoagent-app-update.timer || true
 fi
 
-# 7. Apply NeoLabs OS branding, desktop dotfiles, and pre-seeded NeoAgent auth
+# 7. Apply NeoAgent OS branding, desktop dotfiles, and pre-seeded NeoAgent auth
 echo "[7/9] Applying NeoLabs desktop theme and user configuration..."
-BRANDING="/usr/share/neolabs-os/branding"
+BRANDING="/usr/share/neoagent-os/branding"
 
 mkdir -p \
   "$USER_HOME/.config/openbox" \
@@ -202,55 +202,55 @@ chmod +x "$USER_HOME/.xinitrc"
 cat > "$USER_HOME/.bash_profile" <<'EOF'
 [ -f ~/.bashrc ] && . ~/.bashrc
 if [ -z "${DISPLAY:-}" ] && [ "$(tty 2>/dev/null)" = "/dev/tty1" ]; then
-  exec startx -- -nocursor >/tmp/neolabs-xorg.log 2>&1
+  exec startx -- -nocursor >/tmp/neoagent-xorg.log 2>&1
 fi
 EOF
 
 # Apply pre-seeded NeoAgent auth & permissions if provided by installer
-if [ -d /etc/neolabs-os/neoagent-seed ]; then
-  if [ -f /etc/neolabs-os/neoagent-seed/shared_preferences.json ]; then
+if [ -d /etc/neoagent-os/neoagent-seed ]; then
+  if [ -f /etc/neoagent-os/neoagent-seed/shared_preferences.json ]; then
     mkdir -p "$USER_HOME/.local/share/com.neoagent.neoagent"
-    cp /etc/neolabs-os/neoagent-seed/shared_preferences.json \
+    cp /etc/neoagent-os/neoagent-seed/shared_preferences.json \
       "$USER_HOME/.local/share/com.neoagent.neoagent/shared_preferences.json"
   fi
-  if [ -f /etc/neolabs-os/neoagent-seed/flutter_secure_storage.ini ]; then
+  if [ -f /etc/neoagent-os/neoagent-seed/flutter_secure_storage.ini ]; then
     mkdir -p "$USER_HOME/.config/com.neoagent.neoagent"
     chmod 0700 "$USER_HOME/.config/com.neoagent.neoagent"
-    cp /etc/neolabs-os/neoagent-seed/flutter_secure_storage.ini \
+    cp /etc/neoagent-os/neoagent-seed/flutter_secure_storage.ini \
       "$USER_HOME/.config/com.neoagent.neoagent/flutter_secure_storage.ini"
     chmod 0600 "$USER_HOME/.config/com.neoagent.neoagent/flutter_secure_storage.ini"
   fi
   # Remove temporary seed staging directory after applying
-  rm -rf /etc/neolabs-os/neoagent-seed
+  rm -rf /etc/neoagent-os/neoagent-seed
 fi
 
 # Apply pre-authenticated GitHub CLI & git identity if provided by installer
-if [ -d /etc/neolabs-os/gh-seed ]; then
-  if [ -f /etc/neolabs-os/gh-seed/hosts.yml ]; then
+if [ -d /etc/neoagent-os/gh-seed ]; then
+  if [ -f /etc/neoagent-os/gh-seed/hosts.yml ]; then
     mkdir -p "$USER_HOME/.config/gh"
     chmod 0700 "$USER_HOME/.config/gh"
-    cp /etc/neolabs-os/gh-seed/hosts.yml "$USER_HOME/.config/gh/hosts.yml"
+    cp /etc/neoagent-os/gh-seed/hosts.yml "$USER_HOME/.config/gh/hosts.yml"
     chmod 0600 "$USER_HOME/.config/gh/hosts.yml"
   fi
-  if [ -f /etc/neolabs-os/gh-seed/git_identity.env ]; then
+  if [ -f /etc/neoagent-os/gh-seed/git_identity.env ]; then
     GIT_NAME=""
     GIT_EMAIL=""
     # shellcheck disable=SC1091
-    . /etc/neolabs-os/gh-seed/git_identity.env
+    . /etc/neoagent-os/gh-seed/git_identity.env
     [ -n "$GIT_NAME" ] && su - "$USERNAME" -c "git config --global user.name $(printf '%q' "$GIT_NAME")" || true
     [ -n "$GIT_EMAIL" ] && su - "$USERNAME" -c "git config --global user.email $(printf '%q' "$GIT_EMAIL")" || true
   fi
   chown -R "$USERNAME:$USERNAME" "$USER_HOME/.config/gh" 2>/dev/null || true
   su - "$USERNAME" -c "command -v gh >/dev/null 2>&1 && gh auth setup-git" || true
-  rm -rf /etc/neolabs-os/gh-seed
+  rm -rf /etc/neoagent-os/gh-seed
 fi
 
 chown -R "$USERNAME:$USERNAME" "$USER_HOME"
 
 # Brand /etc/os-release and MOTD
 if [ -f /etc/os-release ]; then
-  sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="NeoLabs OS (Ubuntu 26.04)"/' /etc/os-release
-  sed -i 's/^NAME=.*/NAME="NeoLabs OS"/' /etc/os-release
+  sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="NeoAgent OS (Ubuntu 26.04)"/' /etc/os-release
+  sed -i 's/^NAME=.*/NAME="NeoAgent OS"/' /etc/os-release
 fi
 
 # 8. Optional Tailscale join
@@ -261,12 +261,12 @@ if [ -n "$TAILSCALE_AUTHKEY" ]; then
 fi
 
 # Strip secrets from profile.env now that provisioning is complete
-sed -i '/^WIFI_PASS=/d; /^TAILSCALE_AUTHKEY=/d' /etc/neolabs-os/profile.env 2>/dev/null || true
+sed -i '/^WIFI_PASS=/d; /^TAILSCALE_AUTHKEY=/d' /etc/neoagent-os/profile.env 2>/dev/null || true
 
 # 9. Mark provisioned and reboot into the NeoLabs desktop
-echo "[9/9] Provisioning complete. Rebooting into NeoLabs OS..."
-mkdir -p /var/lib/neolabs-os
-date -u +"%Y-%m-%dT%H:%M:%SZ" > /var/lib/neolabs-os/provisioned
-systemctl disable neolabs-firstboot.service || true
+echo "[9/9] Provisioning complete. Rebooting into NeoAgent OS..."
+mkdir -p /var/lib/neoagent-os
+date -u +"%Y-%m-%dT%H:%M:%SZ" > /var/lib/neoagent-os/provisioned
+systemctl disable neoagent-firstboot.service || true
 apt-get autoremove -y && apt-get clean
 reboot

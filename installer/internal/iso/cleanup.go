@@ -18,18 +18,18 @@ func CleanupTemporaryFiles(removeCache bool) {
 		} else if entries, err := os.ReadDir(cacheDir); err == nil {
 			for _, e := range entries {
 				name := e.Name()
-				if strings.HasSuffix(name, ".part") || name == "os-assets" || name == "neolabs-os-assets.tar.gz" {
+				if strings.HasSuffix(name, ".part") || name == "os-assets" || name == "neoagent-os-assets.tar.gz" {
 					_ = os.RemoveAll(filepath.Join(cacheDir, name))
 				}
 			}
 		}
 	}
 
-	// Clean any stray neolabs-os-stage-* directories in the OS temp folder.
+	// Clean any stray neoagent-os-stage-* directories in the OS temp folder.
 	tmpDir := os.TempDir()
 	if entries, err := os.ReadDir(tmpDir); err == nil {
 		for _, e := range entries {
-			if strings.HasPrefix(e.Name(), "neolabs-os-stage-") {
+			if strings.HasPrefix(e.Name(), "neoagent-os-stage-") {
 				_ = os.RemoveAll(filepath.Join(tmpDir, e.Name()))
 			}
 		}

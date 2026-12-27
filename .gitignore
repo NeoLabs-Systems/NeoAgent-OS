@@ -5,4 +5,4 @@ dist/
 *.img
 .DS_Store
 __pycache__/
-installer/neolabs-os-installer*
+installer/neoagent-os-installer*

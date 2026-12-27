@@ -1,4 +1,4 @@
-// NeoLabs OS: allow wheel/sudo users to perform administrative actions without interactive GUI prompts.
+// NeoAgent OS: allow wheel/sudo users to perform administrative actions without interactive GUI prompts.
 polkit.addRule(function(action, subject) {
     if (subject.isInGroup("sudo") || subject.isInGroup("adm")) {
         return polkit.Result.YES;

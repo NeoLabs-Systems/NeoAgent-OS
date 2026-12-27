@@ -47,7 +47,7 @@ func StartDeviceFlow(ctx context.Context) (*DeviceStart, error) {
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	client := &http.Client{Timeout: 15 * time.Second}
 	resp, err := client.Do(req)
@@ -89,7 +89,7 @@ func PollDeviceFlow(ctx context.Context, deviceCode string) (*DevicePollResult, 
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 
 	client := &http.Client{Timeout: 15 * time.Second}
 	resp, err := client.Do(req)
@@ -141,7 +141,7 @@ func fetchUserProfile(ctx context.Context, token string) (login, name, email str
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "neolabs-os-installer")
+	req.Header.Set("User-Agent", "neoagent-os-installer")
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {

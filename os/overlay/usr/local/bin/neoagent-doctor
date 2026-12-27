@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# NeoLabs OS diagnostic helper
+# NeoAgent OS diagnostic helper
 set -euo pipefail
 
-echo "=== NeoLabs OS Doctor ==="
+echo "=== NeoAgent OS Doctor ==="
 echo "Host:      $(hostname)"
 echo "Kernel:    $(uname -srmo)"
 echo "OS:        $(grep -m1 '^PRETTY_NAME=' /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d '"')"

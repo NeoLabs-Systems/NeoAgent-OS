@@ -1,12 +1,12 @@
 [Unit]
-Description=NeoLabs OS First-Boot Provisioning
+Description=NeoAgent OS First-Boot Provisioning
 After=network-online.target
 Wants=network-online.target
-ConditionPathExists=!/var/lib/neolabs-os/provisioned
+ConditionPathExists=!/var/lib/neoagent-os/provisioned
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/neolabs-firstboot
+ExecStart=/usr/local/sbin/neoagent-firstboot
 StandardOutput=journal+console
 StandardError=journal+console
 RemainAfterExit=yes

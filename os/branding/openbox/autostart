@@ -1,5 +1,5 @@
 #!/bin/sh
-# NeoLabs OS — Openbox session autostart
+# NeoAgent OS — Openbox session autostart
 
 # Disable screen blanking / DPMS so agents never lose their display
 xset s off
@@ -8,8 +8,8 @@ xset -dpms
 
 # Solid fallback + NeoLabs wallpaper
 xsetroot -solid "#0b100d"
-if command -v feh >/dev/null 2>&1 && [ -f /usr/share/neolabs-os/branding/wallpaper.svg ]; then
-  feh --bg-fill /usr/share/neolabs-os/branding/wallpaper.svg 2>/dev/null || true
+if command -v feh >/dev/null 2>&1 && [ -f /usr/share/neoagent-os/branding/wallpaper.svg ]; then
+  feh --bg-fill /usr/share/neoagent-os/branding/wallpaper.svg 2>/dev/null || true
 fi
 
 # Lightweight compositor (subtle shadows & crisp edges)

@@ -1,4 +1,4 @@
-/* NeoLabs OS — Rofi Dark Forest + Gold Theme */
+/* NeoAgent OS — Rofi Dark Forest + Gold Theme */
 configuration {
     modi: "drun,run,window";
     show-icons: true;
