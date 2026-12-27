@@ -569,6 +569,7 @@ func WriteSeedFiles(targetDir, serverURL, username, sessionCookie, channel, host
 		"flutter.username":                   username,
 		"flutter.auth.sessionCookieBackend":  serverURL,
 		"flutter.app.update.channel":         channel,
+		"flutter.app.themeMode":              "dark",
 		"flutter.desktop.askOnClose":         false,
 		"flutter.desktop.keepRunningOnClose": true,
 		"flutter.desktop.companion.enabled":  true,

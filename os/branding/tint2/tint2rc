@@ -1,35 +1,35 @@
-# NeoAgent OS — Modern Dark Forest + Gold tint2 Panel
+# NeoAgent OS — Clean Dark Forest + Gold tint2 Panel
 #-------------------------------------
-# Background 1: Panel bar
+# Background 1: Solid opaque panel bar (avoids compositor redraw glitches)
 rounded = 0
 border_width = 1
 border_sides = B
-background_color = #0d1410 98
+background_color = #0d1410 100
 border_color = #243028 100
 
 # Background 2: Active task pill (card + gold bottom underline)
-rounded = 6
+rounded = 4
 border_width = 2
 border_sides = B
 background_color = #1a241d 100
 border_color = #e1b052 100
 
 # Background 3: Default task / quick-action pill
-rounded = 6
+rounded = 4
 border_width = 1
 border_sides = TBLR
-background_color = #131c17 95
+background_color = #131c17 100
 border_color = #243028 100
 
-# Background 4: Search / Apps accent pill
-rounded = 6
+# Background 4: Apps accent pill
+rounded = 4
 border_width = 1
 border_sides = TBLR
 background_color = #1a241d 100
-border_color = #e1b052 80
+border_color = #e1b052 100
 
 # Background 5: Urgent task
-rounded = 6
+rounded = 4
 border_width = 2
 border_sides = B
 background_color = #2a1815 100
@@ -37,12 +37,12 @@ border_color = #c9705f 100
 
 #-------------------------------------
 # Panel layout:
-# P = NeoAgent Apps button, P = Search pill, T = Taskbar,
-# P = NeoAgent App, P = Terminal, P = Browser, P = Files, S = Tray, C = Clock
-panel_items = PPTPPPPPSC
-panel_size = 100% 40
+# P = NeoAgent Apps, P = Search, T = Taskbar,
+# P = NeoAgent, P = Terminal, P = Browser, P = Files, S = Tray, C = Clock
+panel_items = PPTPPPPSC
+panel_size = 100% 38
 panel_margin = 0 0
-panel_padding = 8 4 8
+panel_padding = 8 4 6
 panel_background_id = 1
 wm_menu = 1
 panel_dock = 0
@@ -57,34 +57,34 @@ autohide = 0
 button = new
 button_icon = /usr/share/neoagent-os/branding/logo.png
 button_text =  Apps
-button_font = DejaVu Sans Bold 10
+button_font = DejaVu Sans Bold 9
 button_font_color = #ecefe5 100
-button_padding = 10 3
-button_max_icon_size = 22
+button_padding = 8 2
+button_max_icon_size = 20
 button_background_id = 4
 button_tooltip = Open App Drawer (Super+Space)
 button_lclick_command = rofi -show drun
 button_rclick_command = rofi -show run
 
 #-------------------------------------
-# Button 2: Obvious Search Pill
+# Button 2: Search Pill
 button = new
-button_text = Search apps... (Super+Space)
+button_text = Search...
 button_font = DejaVu Sans 9
 button_font_color = #aeb7a6 100
-button_padding = 12 3
+button_padding = 10 2
 button_background_id = 3
-button_tooltip = Search installed apps and commands
+button_tooltip = Search installed apps (Super+Space)
 button_lclick_command = rofi -show drun
 
 #-------------------------------------
 # Taskbar (T)
 taskbar_mode = single_desktop
-taskbar_padding = 6 2 6
+taskbar_padding = 4 2 4
 taskbar_background_id = 0
 taskbar_active_background_id = 0
-task_maximum_size = 210 30
-task_padding = 10 2 6
+task_maximum_size = 200 28
+task_padding = 8 2 6
 task_font = DejaVu Sans 9
 task_font_color = #aeb7a6 100
 task_active_font_color = #ecefe5 100
@@ -99,16 +99,16 @@ mouse_middle = close
 mouse_right = toggle
 
 #-------------------------------------
-# Quick-Launch: NeoAgent App
+# Quick-Launch: NeoAgent
 button = new
 button_icon = /usr/share/neoagent-os/branding/logo.png
 button_text =  NeoAgent
 button_font = DejaVu Sans Bold 9
 button_font_color = #e1b052 100
-button_padding = 9 3
-button_max_icon_size = 18
+button_padding = 8 2
+button_max_icon_size = 16
 button_background_id = 3
-button_tooltip = Launch NeoAgent Desktop App
+button_tooltip = Open NeoAgent Desktop App
 button_lclick_command = /usr/local/bin/neoagent
 
 #-------------------------------------
@@ -117,7 +117,7 @@ button = new
 button_text = Terminal
 button_font = DejaVu Sans 9
 button_font_color = #ecefe5 100
-button_padding = 9 3
+button_padding = 8 2
 button_background_id = 3
 button_tooltip = Open Terminal (Super+Return)
 button_lclick_command = xfce4-terminal --working-directory=$HOME/Workspace
@@ -128,7 +128,7 @@ button = new
 button_text = Browser
 button_font = DejaVu Sans 9
 button_font_color = #ecefe5 100
-button_padding = 9 3
+button_padding = 8 2
 button_background_id = 3
 button_tooltip = Open Chromium Browser
 button_lclick_command = chromium
@@ -139,28 +139,17 @@ button = new
 button_text = Files
 button_font = DejaVu Sans 9
 button_font_color = #ecefe5 100
-button_padding = 9 3
+button_padding = 8 2
 button_background_id = 3
 button_tooltip = Open Workspace Files (Super+E)
 button_lclick_command = pcmanfm $HOME/Workspace
 
 #-------------------------------------
-# Quick-Launch: Power / Menu
-button = new
-button_text = ⏻
-button_font = DejaVu Sans Bold 11
-button_font_color = #aeb7a6 100
-button_padding = 8 2
-button_background_id = 3
-button_tooltip = System Menu
-button_lclick_command = xdotool key ctrl+alt+Delete 2>/dev/null || rofi -show drun
-
-#-------------------------------------
-# System Tray (S) — holds NeoAgent tray icon
-systray_padding = 6 4 8
+# System Tray (S)
+systray_padding = 4 4 6
 systray_background_id = 0
 systray_sort = ascending
-systray_icon_size = 20
+systray_icon_size = 18
 systray_icon_asb = 100 0 0
 
 #-------------------------------------
@@ -170,5 +159,5 @@ time1_font = JetBrains Mono Bold 10
 time2_format = %a %b %d
 time2_font = DejaVu Sans 8
 clock_font_color = #ecefe5 100
-clock_padding = 10 2
+clock_padding = 8 2
 clock_background_id = 0
