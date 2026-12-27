@@ -6,6 +6,7 @@ import (
 	"context"
 	_ "embed"
 	"runtime"
+	"sync"
 
 	webview "github.com/webview/webview_go"
 )
@@ -23,27 +24,48 @@ func init() {
 // installer UI and blocks until the window is closed or ctx is cancelled.
 func runNativeWindow(ctx context.Context, url string, onReady func(closeWin func())) error {
 	w := webview.New(false)
-	defer w.Destroy()
+
+	var (
+		mu        sync.Mutex
+		destroyed bool
+		done      = make(chan struct{})
+	)
+
+	closeWin := func() {
+		mu.Lock()
+		if destroyed {
+			mu.Unlock()
+			return
+		}
+		w.Dispatch(func() {
+			w.Terminate()
+		})
+		mu.Unlock()
+	}
 
 	applyWindowIcon(appIconPNG)
 	w.SetTitle("NeoLabs OS Installer")
 	w.SetSize(880, 740, webview.HintNone)
 	w.Navigate(url)
 
-	closeWin := func() {
-		w.Dispatch(func() {
-			w.Terminate()
-		})
-	}
 	if onReady != nil {
 		onReady(closeWin)
 	}
 
 	go func() {
-		<-ctx.Done()
-		closeWin()
+		select {
+		case <-ctx.Done():
+			closeWin()
+		case <-done:
+		}
 	}()
 
 	w.Run()
+
+	mu.Lock()
+	destroyed = true
+	close(done)
+	w.Destroy()
+	mu.Unlock()
 	return nil
 }
