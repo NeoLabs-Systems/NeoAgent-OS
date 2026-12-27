@@ -1,0 +1,134 @@
+name: Build Prebuilt VM Images
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'os/**'
+      - '.github/workflows/build-vm-image.yml'
+  schedule:
+    # Weekly rebuild so prebuilt VM images stay fresh with latest security updates.
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-vm-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-vm:
+    name: Build NeoAgent OS VM (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-utils cloud-guest-utils e2fsprogs parted curl ca-certificates
+
+      - name: Build NeoAgent OS VM qcow2 (${{ matrix.arch }})
+        run: |
+          chmod +x os/scripts/build-cloud-image.sh
+          sudo os/scripts/build-cloud-image.sh "${{ matrix.arch }}" "dist/neoagent-os-vm-${{ matrix.arch }}.qcow2"
+          sudo chown "$(id -u):$(id -g)" "dist/neoagent-os-vm-${{ matrix.arch }}.qcow2"
+
+      - name: Compute SHA-512 checksum
+        run: |
+          cd dist
+          sha512sum "neoagent-os-vm-${{ matrix.arch }}.qcow2" > "neoagent-os-vm-${{ matrix.arch }}.qcow2.sha512"
+          cat "neoagent-os-vm-${{ matrix.arch }}.qcow2.sha512"
+
+      - name: Upload VM image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-image-${{ matrix.arch }}
+          path: |
+            dist/neoagent-os-vm-${{ matrix.arch }}.qcow2
+            dist/neoagent-os-vm-${{ matrix.arch }}.qcow2.sha512
+          retention-days: 3
+
+  publish-vm-release:
+    name: Publish vm-latest Release
+    needs: [build-vm]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download VM artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA512SUMS.txt and vm-manifest.json
+        id: meta
+        run: |
+          cd dist
+          REVISION="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+
+          SHA_AMD64="$(awk '{print $1}' neoagent-os-vm-amd64.qcow2.sha512)"
+          SHA_ARM64="$(awk '{print $1}' neoagent-os-vm-arm64.qcow2.sha512)"
+
+          cat > SHA512SUMS.txt <<EOF
+          ${SHA_AMD64}  neoagent-os-vm-amd64.qcow2
+          ${SHA_ARM64}  neoagent-os-vm-arm64.qcow2
+          EOF
+
+          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/vm-latest"
+          cat > vm-manifest.json <<EOF
+          {
+            "revision": "${REVISION}",
+            "images": {
+              "x64": {
+                "filename": "neoagent-os-vm-${REVISION}-amd64.qcow2",
+                "url": "${BASE_URL}/neoagent-os-vm-amd64.qcow2",
+                "sha512": "${SHA_AMD64}"
+              },
+              "arm64": {
+                "filename": "neoagent-os-vm-${REVISION}-arm64.qcow2",
+                "url": "${BASE_URL}/neoagent-os-vm-arm64.qcow2",
+                "sha512": "${SHA_ARM64}"
+              }
+            }
+          }
+          EOF
+          cat vm-manifest.json
+
+      - name: Publish rolling vm-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="vm-latest"
+          NOTES="Prebuilt, generic, zero-secrets NeoAgent OS VM images (\`amd64\` and \`arm64\`) for NeoAgent's built-in QEMU Cloud Computer and Proxmox/KVM.\n\nRevision: \`${{ steps.meta.outputs.revision }}\`\n\nNo user accounts, passwords, SSH keys, or NeoAgent logins are baked into these images — per-instance configuration is injected on first boot via cloud-init."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "NeoAgent OS Prebuilt VM (${{ steps.meta.outputs.revision }})" --notes "$(printf '%b' "$NOTES")"
+            gh release upload "$TAG" \
+              dist/neoagent-os-vm-amd64.qcow2 \
+              dist/neoagent-os-vm-arm64.qcow2 \
+              dist/SHA512SUMS.txt \
+              dist/vm-manifest.json \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist/neoagent-os-vm-amd64.qcow2 \
+              dist/neoagent-os-vm-arm64.qcow2 \
+              dist/SHA512SUMS.txt \
+              dist/vm-manifest.json \
+              --title "NeoAgent OS Prebuilt VM (${{ steps.meta.outputs.revision }})" \
+              --notes "$(printf '%b' "$NOTES")"
+          fi
