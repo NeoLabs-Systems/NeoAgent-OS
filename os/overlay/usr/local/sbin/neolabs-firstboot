@@ -224,6 +224,27 @@ if [ -d /etc/neolabs-os/neoagent-seed ]; then
   rm -rf /etc/neolabs-os/neoagent-seed
 fi
 
+# Apply pre-authenticated GitHub CLI & git identity if provided by installer
+if [ -d /etc/neolabs-os/gh-seed ]; then
+  if [ -f /etc/neolabs-os/gh-seed/hosts.yml ]; then
+    mkdir -p "$USER_HOME/.config/gh"
+    chmod 0700 "$USER_HOME/.config/gh"
+    cp /etc/neolabs-os/gh-seed/hosts.yml "$USER_HOME/.config/gh/hosts.yml"
+    chmod 0600 "$USER_HOME/.config/gh/hosts.yml"
+  fi
+  if [ -f /etc/neolabs-os/gh-seed/git_identity.env ]; then
+    GIT_NAME=""
+    GIT_EMAIL=""
+    # shellcheck disable=SC1091
+    . /etc/neolabs-os/gh-seed/git_identity.env
+    [ -n "$GIT_NAME" ] && su - "$USERNAME" -c "git config --global user.name $(printf '%q' "$GIT_NAME")" || true
+    [ -n "$GIT_EMAIL" ] && su - "$USERNAME" -c "git config --global user.email $(printf '%q' "$GIT_EMAIL")" || true
+  fi
+  chown -R "$USERNAME:$USERNAME" "$USER_HOME/.config/gh" 2>/dev/null || true
+  su - "$USERNAME" -c "command -v gh >/dev/null 2>&1 && gh auth setup-git" || true
+  rm -rf /etc/neolabs-os/gh-seed
+fi
+
 chown -R "$USERNAME:$USERNAME" "$USER_HOME"
 
 # Brand /etc/os-release and MOTD

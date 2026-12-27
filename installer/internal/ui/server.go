@@ -17,6 +17,7 @@ import (
 
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/config"
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/flash"
+	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/githubauth"
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/iso"
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/neoagent"
 )
@@ -63,6 +64,8 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 	mux.HandleFunc("/api/neoagent/oauth/begin", s.handleOAuthBegin)
 	mux.HandleFunc("/api/neoagent/oauth/poll", s.handleOAuthPoll)
 	mux.HandleFunc("/api/neoagent/2fa", s.handleNeoAgent2FA)
+	mux.HandleFunc("/api/github/start", s.handleGitHubStart)
+	mux.HandleFunc("/api/github/poll", s.handleGitHubPoll)
 	mux.HandleFunc("/api/usb/drives", s.handleUSBDrives)
 	mux.HandleFunc("/api/build", s.handleBuild)
 	mux.HandleFunc("/api/build/events", s.handleBuildEvents)
@@ -278,6 +281,40 @@ func (s *Server) handleNeoAgent2FA(w http.ResponseWriter, r *http.Request) {
 	res, err := sess.Verify2FA(r.Context(), req.ServerURL, req.Username, req.TOTPCode)
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleGitHubStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	started, err := githubauth.StartDeviceFlow(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	openExternal(started.VerificationURI)
+	writeJSON(w, http.StatusOK, started)
+}
+
+func (s *Server) handleGitHubPoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		DeviceCode string `json:"device_code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.DeviceCode) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device_code is required"})
+		return
+	}
+	res, err := githubauth.PollDeviceFlow(r.Context(), req.DeviceCode)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
 	writeJSON(w, http.StatusOK, res)

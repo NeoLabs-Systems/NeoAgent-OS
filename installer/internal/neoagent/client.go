@@ -99,7 +99,13 @@ func normalizeServerURL(raw string) (string, error) {
 	if base == "" {
 		return "", fmt.Errorf("server URL is required")
 	}
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
+	lower := strings.ToLower(base)
+	switch {
+	case strings.HasPrefix(lower, "https://"):
+		base = "https://" + base[len("https://"):]
+	case strings.HasPrefix(lower, "http://"):
+		base = "http://" + base[len("http://"):]
+	default:
 		base = "https://" + base
 	}
 	return base, nil

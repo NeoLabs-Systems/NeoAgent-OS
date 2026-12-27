@@ -152,10 +152,20 @@
         <label class="field">Hostname<input type="text" id="hostname" value="neolabs-os"></label>
         <label class="field">Username<input type="text" id="username" value="neo"></label>
       </div>
-      <div class="grid2">
+      <div class="grid2" style="align-items:end">
         <label class="field">Pre-generated SSH Password<input type="text" id="ssh_password"></label>
-        <label class="field">GitHub Username (import SSH keys)<input type="text" id="github_user" placeholder="optional"></label>
+        <div style="margin-bottom:12px">
+          <button type="button" class="primary" id="btn-gh-start" style="width:100%">Sign In with GitHub (for VM & SSH keys)</button>
+        </div>
       </div>
+      <div id="gh-code-box" class="creds hidden" style="margin:0 0 12px">
+        Enter code <code id="gh-user-code" style="font-size:18px; letter-spacing:2px"></code> on <strong>github.com/login/device</strong> (opened in your browser).
+        <div id="gh-poll-msg" style="font-size:12px; color:var(--gold); margin-top:6px">Waiting for GitHub approval...</div>
+      </div>
+      <div id="gh-status" style="margin-bottom:10px"></div>
+      <label class="field">GitHub Username (auto-filled on sign-in, or enter manually for SSH keys only)
+        <input type="text" id="github_user" placeholder="optional" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </label>
       <div class="grid2">
         <label class="field">Timezone<input type="text" id="timezone" value="UTC"></label>
         <label class="field">Keyboard Layout<input type="text" id="keyboard" value="us"></label>
@@ -184,7 +194,7 @@
 
       <div class="grid2" style="align-items:end">
         <label class="field">NeoAgent Server URL (optional)
-          <input type="text" id="na_server" placeholder="https://neoagent.example.com">
+          <input type="text" id="na_server" placeholder="https://neoagent.example.com" autocapitalize="off" autocorrect="off" spellcheck="false">
         </label>
         <div style="margin-bottom:12px">
           <button type="button" class="primary" id="btn-qr-start" style="width:100%">Sign In with QR / NeoAgent App</button>
@@ -262,8 +272,12 @@
 let step = 0;
 let naSession = "";
 let naUsername = "";
+let ghToken = "";
+let ghName = "";
+let ghEmail = "";
 let qrTimer = null;
 let oauthTimer = null;
+let ghTimer = null;
 let qrLink = "";
 let builtISO = "";
 const totalSteps = 6;
@@ -290,6 +304,46 @@ async function loadDefaults() {
   $('ssh_password').value = c.ssh_password;
   $('timezone').value = Intl.DateTimeFormat().resolvedOptions().timeZone || c.timezone;
 }
+
+$('btn-gh-start').onclick = async () => {
+  if (ghTimer) { clearInterval(ghTimer); ghTimer = null; }
+  $('gh-status').className = '';
+  $('gh-status').textContent = 'Starting GitHub sign-in...';
+  const res = await fetch('/api/github/start', { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok) {
+    $('gh-status').className = 'status-err';
+    $('gh-status').textContent = data.error || 'Could not start GitHub sign-in';
+    return;
+  }
+  $('gh-user-code').textContent = data.user_code;
+  $('gh-code-box').classList.remove('hidden');
+  $('gh-status').textContent = '';
+  const intervalMs = Math.max(5, data.interval || 5) * 1000;
+  ghTimer = setInterval(async () => {
+    const pr = await fetch('/api/github/poll', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ device_code: data.device_code })
+    });
+    const pd = await pr.json();
+    if (!pr.ok) return;
+    if (pd.status === 'authenticated') {
+      clearInterval(ghTimer); ghTimer = null;
+      ghToken = pd.token;
+      ghName = pd.name || '';
+      ghEmail = pd.email || '';
+      if (pd.username) $('github_user').value = pd.username;
+      $('gh-code-box').classList.add('hidden');
+      $('gh-status').className = 'status-ok';
+      $('gh-status').textContent = '✓ ' + pd.message;
+    } else if (pd.status === 'expired' || pd.status === 'denied' || pd.status === 'error') {
+      clearInterval(ghTimer); ghTimer = null;
+      $('gh-code-box').classList.add('hidden');
+      $('gh-status').className = 'status-err';
+      $('gh-status').textContent = pd.message || 'GitHub sign-in failed';
+    }
+  }, intervalMs);
+};
 
 $('btn-qr-start').onclick = async () => {
   if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
@@ -458,7 +512,7 @@ $('btn-build').onclick = async () => {
     gpu_profile: $('gpu_profile').value, install_audio: $('install_audio').checked,
     install_wifi_bt: $('install_wifi_bt').checked, install_virtual_vnc: $('install_virtual_vnc').checked,
     hostname: $('hostname').value, username: $('username').value, ssh_password: $('ssh_password').value,
-    github_user: $('github_user').value, timezone: $('timezone').value, keyboard: $('keyboard').value,
+    github_user: $('github_user').value, github_token: ghToken, github_name: ghName, github_email: ghEmail, timezone: $('timezone').value, keyboard: $('keyboard').value,
     wifi_ssid: $('wifi_ssid').value, wifi_pass: $('wifi_pass').value, tailscale_authkey: $('tailscale_authkey').value,
     neoagent_channel: $('neoagent_channel').value, neoagent_auto_update: $('neoagent_auto_update').checked,
     neoagent_server_url: $('na_server').value, neoagent_username: naUsername,

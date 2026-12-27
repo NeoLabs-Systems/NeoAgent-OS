@@ -32,11 +32,16 @@ if ls "$CDROM"/neoagent-*.deb >/dev/null 2>&1; then
   cp "$CDROM"/neoagent-*.deb "$TARGET/var/cache/neolabs-os/"
 fi
 
-# 5. Stage optional pre-authenticated NeoAgent seed files
+# 5. Stage optional pre-authenticated NeoAgent & GitHub seed files
 if [ -d "$CDROM/neoagent-seed" ]; then
   mkdir -p "$TARGET/etc/neolabs-os/neoagent-seed"
   cp -a "$CDROM/neoagent-seed/." "$TARGET/etc/neolabs-os/neoagent-seed/"
   chmod -R go= "$TARGET/etc/neolabs-os/neoagent-seed"
+fi
+if [ -d "$CDROM/gh-seed" ]; then
+  mkdir -p "$TARGET/etc/neolabs-os/gh-seed"
+  cp -a "$CDROM/gh-seed/." "$TARGET/etc/neolabs-os/gh-seed/"
+  chmod -R go= "$TARGET/etc/neolabs-os/gh-seed"
 fi
 
 # 6. Load username from profile.env

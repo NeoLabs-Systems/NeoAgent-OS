@@ -26,6 +26,9 @@ type BuildConfig struct {
 	SSHPassword      string `json:"ssh_password"`
 	SSHPublicKeys    string `json:"ssh_public_keys"`
 	GitHubUser       string `json:"github_user"`
+	GitHubToken      string `json:"github_token"`
+	GitHubName       string `json:"github_name"`
+	GitHubEmail      string `json:"github_email"`
 	Timezone         string `json:"timezone"`
 	Keyboard         string `json:"keyboard"`
 	WiFiSSID         string `json:"wifi_ssid"`

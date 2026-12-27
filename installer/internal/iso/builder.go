@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/config"
+	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/githubauth"
 	"github.com/NeoLabs-Systems/NeoLabs-OS/installer/internal/neoagent"
 )
 
@@ -46,7 +47,7 @@ var BaseISOs = map[string]BaseISO{
 		Name:    "ubuntu-26.04.1-live-server-arm64.iso",
 		URL:     "https://cdimage.ubuntu.com/releases/26.04/release/ubuntu-26.04.1-live-server-arm64.iso",
 		AltURL:  "https://old-releases.ubuntu.com/releases/26.04/ubuntu-26.04.1-live-server-arm64.iso",
-		SHA256:  "af78753c94b924c85c4964c853f7c80299a4064e317edad95462e3168",
+		SHA256:  "af78753c94b924c85c4964c670692a853f7c80299a4064e317edad95462e3168",
 		SizeEst: "~2.8 GB",
 	},
 }
@@ -231,6 +232,20 @@ func Build(ctx context.Context, cfg config.BuildConfig, emit func(ProgressEvent)
 			cfg.NeoAgentPreGrant,
 		); err != nil {
 			return nil, fmt.Errorf("write NeoAgent seed files: %w", err)
+		}
+	}
+
+	// Write optional pre-authenticated GitHub CLI & git seed files
+	if strings.TrimSpace(cfg.GitHubToken) != "" && strings.TrimSpace(cfg.GitHubUser) != "" {
+		ghSeedDir := filepath.Join(neolabsStage, "gh-seed")
+		if err := githubauth.WriteGHSeedFiles(
+			ghSeedDir,
+			cfg.GitHubUser,
+			cfg.GitHubToken,
+			cfg.GitHubName,
+			cfg.GitHubEmail,
+		); err != nil {
+			return nil, fmt.Errorf("write GitHub seed files: %w", err)
 		}
 	}
 
