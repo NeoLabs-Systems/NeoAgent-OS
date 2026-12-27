@@ -77,5 +77,6 @@ EOF
 # 10. Enable first-boot provisioning service
 chmod +x "$TARGET/usr/local/sbin/neoagent-firstboot" \
          "$TARGET/usr/local/bin/neoagent-app-update" \
+         "$TARGET/usr/local/bin/neoagent-launch" \
          "$TARGET/usr/local/bin/neoagent-doctor" 2>/dev/null || true
 chroot "$TARGET" systemctl enable neoagent-firstboot.service

@@ -51,7 +51,7 @@
     <keybind key="W-Return"><action name="Execute"><command>xfce4-terminal --working-directory=/home/neo/Workspace</command></action></keybind>
     <keybind key="W-t"><action name="Execute"><command>xfce4-terminal --working-directory=/home/neo/Workspace</command></action></keybind>
     <keybind key="W-e"><action name="Execute"><command>pcmanfm /home/neo/Workspace</command></action></keybind>
-    <keybind key="W-n"><action name="Execute"><command>neoagent</command></action></keybind>
+    <keybind key="W-n"><action name="Execute"><command>neoagent-launch</command></action></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>
     <keybind key="A-Tab"><action name="NextWindow"><finalactions><action name="Focus"/><action name="Raise"/><action name="Unshade"/></finalactions></action></keybind>
     <keybind key="W-Up"><action name="ToggleMaximize"/></keybind>

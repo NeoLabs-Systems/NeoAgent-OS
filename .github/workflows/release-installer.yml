@@ -42,6 +42,7 @@ jobs:
             os/autoinstall/late.sh \
             os/overlay/usr/local/sbin/neoagent-firstboot \
             os/overlay/usr/local/bin/neoagent-app-update \
+            os/overlay/usr/local/bin/neoagent-launch \
             os/overlay/usr/local/bin/neoagent-doctor \
             os/branding/openbox/autostart
 

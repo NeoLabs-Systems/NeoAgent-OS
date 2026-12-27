@@ -72,7 +72,7 @@ echo "[3/9] Installing core CLI tools and NeoLabs X11 Openbox desktop..."
 apt-get update
 apt-get install -y --no-install-recommends \
   ca-certificates curl wget gnupg git jq ripgrep fd-find tmux btop \
-  sqlite3 unzip zip rsync htop xclip xsel xdotool gnome-screenshot \
+  sqlite3 unzip zip rsync htop xclip xsel xdotool wmctrl gnome-screenshot \
   dbus-x11 xserver-xorg-core xserver-xorg-input-libinput xinit x11-xserver-utils \
   openbox obconf tint2 rofi dunst picom feh pcmanfm xfce4-terminal \
   papirus-icon-theme fonts-jetbrains-mono fonts-dejavu-core librsvg2-bin \
@@ -159,6 +159,12 @@ fi
 
 if [ "$NEOAGENT_AUTO_UPDATE" = "1" ]; then
   systemctl enable neoagent-app-update.timer || true
+fi
+
+# Point NeoAgent desktop launcher to the single-instance wrapper
+chmod +x /usr/local/bin/neoagent-launch 2>/dev/null || true
+if [ -f /usr/share/applications/neoagent.desktop ]; then
+  sed -i 's|^Exec=.*|Exec=/usr/local/bin/neoagent-launch|' /usr/share/applications/neoagent.desktop
 fi
 
 # 7. Apply NeoAgent OS branding, desktop dotfiles, and pre-seeded NeoAgent auth

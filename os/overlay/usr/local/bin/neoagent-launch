@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Single-instance launcher for NeoAgent Desktop App on NeoAgent OS.
+# If NeoAgent is already running, focus its existing window instead of starting
+# a duplicate instance.
+set -euo pipefail
+
+if pgrep -f '^/opt/neoagent/neoagent' >/dev/null 2>&1; then
+  if command -v wmctrl >/dev/null 2>&1; then
+    wmctrl -xa "com.neoagent.neoagent" 2>/dev/null || wmctrl -a "NeoAgent" 2>/dev/null || true
+  elif command -v xdotool >/dev/null 2>&1; then
+    WIN_ID="$(xdotool search --name "NeoAgent" 2>/dev/null | head -n 1 || true)"
+    [ -n "$WIN_ID" ] && xdotool windowactivate "$WIN_ID" 2>/dev/null || true
+  fi
+  exit 0
+fi
+
+exec /opt/neoagent/neoagent "$@"

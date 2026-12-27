@@ -1,6 +1,6 @@
-# NeoAgent OS — Clean Dark Forest + Gold tint2 Panel
+# NeoAgent OS — Minimal Dark Forest + Gold tint2 Panel
 #-------------------------------------
-# Background 1: Solid opaque panel bar (avoids compositor redraw glitches)
+# Background 1: Solid opaque panel bar
 rounded = 0
 border_width = 1
 border_sides = B
@@ -14,7 +14,7 @@ border_sides = B
 background_color = #1a241d 100
 border_color = #e1b052 100
 
-# Background 3: Default task / quick-action pill
+# Background 3: Default task / search pill
 rounded = 4
 border_width = 1
 border_sides = TBLR
@@ -36,10 +36,8 @@ background_color = #2a1815 100
 border_color = #c9705f 100
 
 #-------------------------------------
-# Panel layout:
-# P = NeoAgent Apps, P = Search, T = Taskbar,
-# P = NeoAgent, P = Terminal, P = Browser, P = Files, S = Tray, C = Clock
-panel_items = PPTPPPPSC
+# Panel layout: Apps | Search | Taskbar | System Tray | Clock
+panel_items = PPTSC
 panel_size = 100% 38
 panel_margin = 0 0
 panel_padding = 8 4 6
@@ -83,7 +81,7 @@ taskbar_mode = single_desktop
 taskbar_padding = 4 2 4
 taskbar_background_id = 0
 taskbar_active_background_id = 0
-task_maximum_size = 200 28
+task_maximum_size = 220 28
 task_padding = 8 2 6
 task_font = DejaVu Sans 9
 task_font_color = #aeb7a6 100
@@ -97,52 +95,6 @@ task_centered = 0
 mouse_left = toggle_iconify
 mouse_middle = close
 mouse_right = toggle
-
-#-------------------------------------
-# Quick-Launch: NeoAgent
-button = new
-button_icon = /usr/share/neoagent-os/branding/logo.png
-button_text =  NeoAgent
-button_font = DejaVu Sans Bold 9
-button_font_color = #e1b052 100
-button_padding = 8 2
-button_max_icon_size = 16
-button_background_id = 3
-button_tooltip = Open NeoAgent Desktop App
-button_lclick_command = /usr/local/bin/neoagent
-
-#-------------------------------------
-# Quick-Launch: Terminal
-button = new
-button_text = Terminal
-button_font = DejaVu Sans 9
-button_font_color = #ecefe5 100
-button_padding = 8 2
-button_background_id = 3
-button_tooltip = Open Terminal (Super+Return)
-button_lclick_command = xfce4-terminal --working-directory=$HOME/Workspace
-
-#-------------------------------------
-# Quick-Launch: Browser
-button = new
-button_text = Browser
-button_font = DejaVu Sans 9
-button_font_color = #ecefe5 100
-button_padding = 8 2
-button_background_id = 3
-button_tooltip = Open Chromium Browser
-button_lclick_command = chromium
-
-#-------------------------------------
-# Quick-Launch: Files
-button = new
-button_text = Files
-button_font = DejaVu Sans 9
-button_font_color = #ecefe5 100
-button_padding = 8 2
-button_background_id = 3
-button_tooltip = Open Workspace Files (Super+E)
-button_lclick_command = pcmanfm $HOME/Workspace
 
 #-------------------------------------
 # System Tray (S)

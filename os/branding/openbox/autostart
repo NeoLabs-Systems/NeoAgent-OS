@@ -30,7 +30,9 @@ if command -v tint2 >/dev/null 2>&1; then
   tint2 &
 fi
 
-# Launch NeoAgent Desktop App automatically once the panel is up
-if [ -x /opt/neoagent/neoagent ] || command -v neoagent >/dev/null 2>&1; then
-  (sleep 2 && /usr/local/bin/neoagent >/tmp/neoagent-desktop.log 2>&1) &
+# Launch NeoAgent Desktop App automatically (single-instance)
+if [ -x /usr/local/bin/neoagent-launch ]; then
+  (sleep 2 && /usr/local/bin/neoagent-launch >/tmp/neoagent-desktop.log 2>&1) &
+elif [ -x /opt/neoagent/neoagent ]; then
+  (sleep 2 && /opt/neoagent/neoagent >/tmp/neoagent-desktop.log 2>&1) &
 fi
