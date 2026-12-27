@@ -130,8 +130,9 @@ qemu_fw_cfg
 MODS
   modprobe virtio_balloon 2>/dev/null || true
   modprobe virtio_rng 2>/dev/null || true
-  systemctl enable --now qemu-guest-agent 2>/dev/null || true
-  systemctl enable --now spice-vdagent 2>/dev/null || true
+  systemctl enable qemu-guest-agent 2>/dev/null || true
+  systemctl start --no-block qemu-guest-agent 2>/dev/null || true
+  systemctl enable spice-vdagent 2>/dev/null || true
   systemctl enable fstrim.timer 2>/dev/null || true
 fi
 
