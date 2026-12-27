@@ -258,23 +258,43 @@ Categories=Utility;
 DESK
 
 if command -v google-chrome-stable >/dev/null 2>&1; then
+  mkdir -p "$USER_HOME/.config/google-chrome"
+  touch "$USER_HOME/.config/google-chrome/First Run"
+  cat > "$USER_HOME/.config/mimeapps.list" <<'MIME'
+[Default Applications]
+text/html=google-chrome.desktop
+x-scheme-handler/http=google-chrome.desktop
+x-scheme-handler/https=google-chrome.desktop
+x-scheme-handler/about=google-chrome.desktop
+x-scheme-handler/unknown=google-chrome.desktop
+MIME
   cat > "$USER_HOME/Desktop/Google-Chrome.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
 Name=Google Chrome
 Comment=Web Browser
-Exec=/usr/bin/google-chrome-stable %U
+Exec=/usr/bin/google-chrome-stable --no-first-run --no-default-browser-check %U
 Icon=google-chrome
 Terminal=false
 Categories=Network;WebBrowser;
 DESK
 elif command -v chromium >/dev/null 2>&1 || command -v chromium-browser >/dev/null 2>&1; then
+  mkdir -p "$USER_HOME/.config/chromium"
+  touch "$USER_HOME/.config/chromium/First Run"
+  cat > "$USER_HOME/.config/mimeapps.list" <<'MIME'
+[Default Applications]
+text/html=chromium.desktop
+x-scheme-handler/http=chromium.desktop
+x-scheme-handler/https=chromium.desktop
+x-scheme-handler/about=chromium.desktop
+x-scheme-handler/unknown=chromium.desktop
+MIME
   cat > "$USER_HOME/Desktop/Chromium.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
 Name=Chromium
 Comment=Web Browser
-Exec=x-www-browser %U
+Exec=x-www-browser --no-first-run --no-default-browser-check %U
 Icon=chromium
 Terminal=false
 Categories=Network;WebBrowser;
