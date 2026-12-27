@@ -246,7 +246,10 @@
       <h2>Build Hybrid ISO & Optional USB Flash</h2>
       <p class="hint">Downloads and verifies Ubuntu 26.04.1, bakes NeoAgent + NeoAgent OS branding, outputs a hybrid ISO, and cleans up automatically when done.</p>
       <label class="toggle"><input type="checkbox" id="auto_cleanup" checked><div><strong>Auto-stop & clean up cache/temp files when finished</strong><span>Automatically removes the ~3 GB base ISO cache & temp files and closes the installer once flashed (or when you click Finish).</span></div></label>
-      <button type="button" class="primary" id="btn-build">Build NeoAgent OS ISO</button>
+      <div style="display:flex; gap:10px; flex-wrap:wrap">
+        <button type="button" class="primary" id="btn-build">Build NeoAgent OS ISO</button>
+        <button type="button" id="btn-open-pve-existing">Upload Existing ISO to Proxmox</button>
+      </div>
       <div class="progress-wrap"><div class="progress-bar" id="prog-bar"></div></div>
       <div class="log" id="build-log">Ready to build.</div>
       <div class="creds hidden" id="creds-box"></div>
@@ -284,7 +287,10 @@
       <h2 style="margin:0">Upload ISO to Proxmox</h2>
       <button type="button" id="btn-close-pve" style="padding:6px 10px">✕</button>
     </div>
-    <p class="hint">Sign in to your Proxmox VE server to upload the ISO directly and optionally spin up a VM.</p>
+    <p class="hint">Sign in to your Proxmox VE server to upload the ISO directly (automatically uses LAN pull if behind Cloudflare) and optionally spin up a VM.</p>
+    <label class="field">ISO File Path
+      <input type="text" id="pve_iso_path" placeholder="/path/to/neoagent-os-amd64.iso" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </label>
     <div class="grid2">
       <label class="field">Proxmox URL
         <input type="text" id="pve_url" placeholder="https://proxmox.example.com" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -625,7 +631,14 @@ $('btn-finish').onclick = async () => {
 };
 
 let pveNodes = [];
-$('btn-open-pve').onclick = () => { $('pve-modal').classList.remove('hidden'); };
+$('btn-open-pve').onclick = () => {
+  if (builtISO) $('pve_iso_path').value = builtISO;
+  $('pve-modal').classList.remove('hidden');
+};
+$('btn-open-pve-existing').onclick = () => {
+  if (builtISO) $('pve_iso_path').value = builtISO;
+  $('pve-modal').classList.remove('hidden');
+};
 $('btn-close-pve').onclick = () => { $('pve-modal').classList.add('hidden'); };
 $('pve_auth_mode').onchange = () => {
   const isTok = $('pve_auth_mode').value === 'token';
@@ -688,7 +701,7 @@ $('btn-pve-upload').onclick = async () => {
   const res = await fetch('/api/proxmox/upload', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
-      iso_path: builtISO, node: $('pve_node').value, iso_store: $('pve_iso_store').value,
+      iso_path: $('pve_iso_path').value.trim() || builtISO, node: $('pve_node').value, iso_store: $('pve_iso_store').value,
       vm_options: {
         create_vm: $('pve_create_vm').checked,
         vmid: Number($('pve_vmid').value) || 100,

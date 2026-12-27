@@ -2,11 +2,14 @@ package proxmox
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -223,16 +226,38 @@ func Connect(ctx context.Context, creds Credentials) (*Client, *ConnectResult, e
 	return c, &ConnectResult{BaseURL: base, NextVMID: nextVMID, Nodes: nodes}, nil
 }
 
-// UploadISO streams isoPath to Proxmox storage using multipart/form-data with live progress.
+// UploadISO uploads isoPath to Proxmox storage. If a reverse proxy (such as
+// Cloudflare) rejects the large POST with 413/502/504/524, it automatically
+// falls back to Proxmox's download-url API over a temporary one-time LAN HTTP
+// server so Proxmox pulls the ISO directly at full LAN speed.
 func (c *Client) UploadISO(ctx context.Context, node, storage, isoPath string, onProgress func(sent, total int64)) error {
+	statusCode, err := c.uploadDirect(ctx, node, storage, isoPath, onProgress)
+	if err == nil {
+		return nil
+	}
+	// Cloudflare / reverse-proxy body limit or gateway timeout: fall back to LAN pull.
+	if statusCode == http.StatusRequestEntityTooLarge ||
+		statusCode == http.StatusBadGateway ||
+		statusCode == http.StatusGatewayTimeout ||
+		statusCode == 524 {
+		if pullErr := c.uploadViaLANPull(ctx, node, storage, isoPath, onProgress); pullErr == nil {
+			return nil
+		} else {
+			return fmt.Errorf("direct upload blocked by proxy (HTTP %d) and LAN pull failed (%v) — try connecting with your Proxmox LAN IP (e.g. https://192.168.x.x:8006)", statusCode, pullErr)
+		}
+	}
+	return err
+}
+
+func (c *Client) uploadDirect(ctx context.Context, node, storage, isoPath string, onProgress func(sent, total int64)) (int, error) {
 	f, err := os.Open(isoPath)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer f.Close()
 	stat, err := f.Stat()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	total := stat.Size()
 	filename := filepath.Base(isoPath)
@@ -286,21 +311,162 @@ func (c *Client) UploadISO(ctx context.Context, node, storage, isoPath string, o
 	endpoint := fmt.Sprintf("%s/api2/json/nodes/%s/storage/%s/upload", c.baseURL, url.PathEscape(node), url.PathEscape(storage))
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, pr)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	c.applyAuth(req, true)
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("upload ISO to Proxmox: %w", err)
+		return 0, fmt.Errorf("upload ISO to Proxmox: %w", err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 400 {
-		return fmt.Errorf("Proxmox upload failed (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return resp.StatusCode, fmt.Errorf("Proxmox upload failed (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
-	return nil
+	return resp.StatusCode, nil
+}
+
+// uploadViaLANPull serves the ISO over a temporary one-time-token local LAN HTTP
+// endpoint and instructs Proxmox to pull it directly via its download-url API.
+func (c *Client) uploadViaLANPull(ctx context.Context, node, storage, isoPath string, onProgress func(sent, total int64)) error {
+	lanIP, err := detectLANIP()
+	if err != nil {
+		return err
+	}
+	stat, err := os.Stat(isoPath)
+	if err != nil {
+		return err
+	}
+	total := stat.Size()
+	filename := filepath.Base(isoPath)
+
+	tokBytes := make([]byte, 16)
+	_, _ = rand.Read(tokBytes)
+	token := hex.EncodeToString(tokBytes)
+	route := "/dl/" + token + "/" + filename
+
+	ln, err := net.Listen("tcp", "0.0.0.0:0")
+	if err != nil {
+		return err
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
+		f, err := os.Open(isoPath)
+		if err != nil {
+			http.Error(w, "file not found", http.StatusNotFound)
+			return
+		}
+		defer f.Close()
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Length", fmt.Sprintf("%d", total))
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		buf := make([]byte, 512*1024)
+		var sent int64
+		lastTick := time.Now()
+		for {
+			n, rerr := f.Read(buf)
+			if n > 0 {
+				if _, werr := w.Write(buf[:n]); werr != nil {
+					return
+				}
+				sent += int64(n)
+				if onProgress != nil && time.Since(lastTick) >= 350*time.Millisecond {
+					onProgress(sent, total)
+					lastTick = time.Now()
+				}
+			}
+			if rerr == io.EOF {
+				break
+			}
+			if rerr != nil {
+				return
+			}
+		}
+		if onProgress != nil {
+			onProgress(total, total)
+		}
+	})
+
+	srv := &http.Server{Handler: mux}
+	go func() { _ = srv.Serve(ln) }()
+	defer func() {
+		shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutCtx)
+	}()
+
+	pullURL := fmt.Sprintf("http://%s:%d%s", lanIP, port, route)
+	form := url.Values{
+		"content":  {"iso"},
+		"filename": {filename},
+		"url":      {pullURL},
+	}
+	endpoint := fmt.Sprintf("%s/api2/json/nodes/%s/storage/%s/download-url", c.baseURL, url.PathEscape(node), url.PathEscape(storage))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	c.applyAuth(req, true)
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var taskResp struct {
+		Data string `json:"data"`
+	}
+	_ = json.Unmarshal(body, &taskResp)
+	if taskResp.Data == "" {
+		return nil
+	}
+
+	// Poll the Proxmox download-url task until completion.
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(1500 * time.Millisecond):
+		}
+		var st struct {
+			Data struct {
+				Status     string `json:"status"`
+				ExitStatus string `json:"exitstatus"`
+			} `json:"data"`
+		}
+		taskPath := fmt.Sprintf("/api2/json/nodes/%s/tasks/%s/status", url.PathEscape(node), url.PathEscape(taskResp.Data))
+		if err := c.getJSON(ctx, taskPath, &st); err != nil {
+			continue
+		}
+		if st.Data.Status == "stopped" {
+			if st.Data.ExitStatus != "OK" {
+				return fmt.Errorf("Proxmox download task failed: %s", st.Data.ExitStatus)
+			}
+			return nil
+		}
+	}
+}
+
+func detectLANIP() (string, error) {
+	conn, err := net.Dial("udp", "1.1.1.1:80")
+	if err != nil {
+		return "", fmt.Errorf("detect LAN IP: %w", err)
+	}
+	defer conn.Close()
+	addr := conn.LocalAddr().(*net.UDPAddr)
+	return addr.IP.String(), nil
 }
 
 // CreateAndStartVM creates a KVM VM booted from the uploaded ISO and optionally starts it.
