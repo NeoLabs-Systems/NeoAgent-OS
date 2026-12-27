@@ -66,11 +66,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          # Intel for both: GitHub hardly hands out Apple silicon runners, and
+          # Xcode builds for both.
+          - runner: macos-15-intel
             goos: darwin
             goarch: arm64
             ext: ''
-          - runner: macos-15
+          - runner: macos-15-intel
             goos: darwin
             goarch: amd64
             ext: ''

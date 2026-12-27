@@ -229,9 +229,15 @@ if [ -d "$BRANDING/plymouth" ]; then
   cp "$BRANDING/plymouth/neoagent-os.plymouth" /usr/share/plymouth/themes/neoagent-os/
   cp "$BRANDING/plymouth/neoagent-os.script" /usr/share/plymouth/themes/neoagent-os/
   if command -v rsvg-convert >/dev/null 2>&1; then
-    [ -f "$BRANDING/logo.svg" ] && rsvg-convert -w 136 -h 136 "$BRANDING/logo.svg" -o /usr/share/plymouth/themes/neoagent-os/logo.png || true
-    [ -f "$BRANDING/plymouth/bar-bg.svg" ] && rsvg-convert -w 240 -h 5 "$BRANDING/plymouth/bar-bg.svg" -o /usr/share/plymouth/themes/neoagent-os/bar-bg.png || true
-    [ -f "$BRANDING/plymouth/bar-fg.svg" ] && rsvg-convert -w 72 -h 5 "$BRANDING/plymouth/bar-fg.svg" -o /usr/share/plymouth/themes/neoagent-os/bar-fg.png || true
+    if [ -f "$BRANDING/logo.svg" ]; then
+      rsvg-convert -w 136 -h 136 "$BRANDING/logo.svg" -o /usr/share/plymouth/themes/neoagent-os/logo.png || true
+    fi
+    if [ -f "$BRANDING/plymouth/bar-bg.svg" ]; then
+      rsvg-convert -w 240 -h 5 "$BRANDING/plymouth/bar-bg.svg" -o /usr/share/plymouth/themes/neoagent-os/bar-bg.png || true
+    fi
+    if [ -f "$BRANDING/plymouth/bar-fg.svg" ]; then
+      rsvg-convert -w 72 -h 5 "$BRANDING/plymouth/bar-fg.svg" -o /usr/share/plymouth/themes/neoagent-os/bar-fg.png || true
+    fi
   elif [ -f "$BRANDING/logo.png" ]; then
     cp "$BRANDING/logo.png" /usr/share/plymouth/themes/neoagent-os/logo.png
   fi
@@ -301,8 +307,12 @@ if [ -d /etc/neoagent-os/gh-seed ]; then
     GIT_EMAIL=""
     # shellcheck disable=SC1091
     . /etc/neoagent-os/gh-seed/git_identity.env
-    [ -n "$GIT_NAME" ] && su - "$USERNAME" -c "git config --global user.name $(printf '%q' "$GIT_NAME")" || true
-    [ -n "$GIT_EMAIL" ] && su - "$USERNAME" -c "git config --global user.email $(printf '%q' "$GIT_EMAIL")" || true
+    if [ -n "$GIT_NAME" ]; then
+      su - "$USERNAME" -c "git config --global user.name $(printf '%q' "$GIT_NAME")" || true
+    fi
+    if [ -n "$GIT_EMAIL" ]; then
+      su - "$USERNAME" -c "git config --global user.email $(printf '%q' "$GIT_EMAIL")" || true
+    fi
   fi
   chown -R "$USERNAME:$USERNAME" "$USER_HOME/.config/gh" 2>/dev/null || true
   su - "$USERNAME" -c "command -v gh >/dev/null 2>&1 && gh auth setup-git" || true
