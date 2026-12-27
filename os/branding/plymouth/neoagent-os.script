@@ -1,33 +1,53 @@
-# NeoAgent OS — Plymouth Boot Splash Script (by NeoLabs)
+# NeoAgent OS — Animated Plymouth Boot Splash (by NeoLabs)
 
 Window.SetBackgroundTopColor(0.043, 0.063, 0.051);
 Window.SetBackgroundBottomColor(0.043, 0.063, 0.051);
 
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+# Centered NeoAgent Logo
 logo.image = Image("logo.png");
 logo.sprite = Sprite(logo.image);
-logo.x = Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
-logo.y = Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 28;
-logo.sprite.SetPosition(logo.x, logo.y, 10);
+logo_w = logo.image.GetWidth();
+logo_h = logo.image.GetHeight();
+logo_x = screen_w / 2 - logo_w / 2;
+logo_y = screen_h / 2 - logo_h / 2 - 42;
+logo.sprite.SetPosition(logo_x, logo_y, 10);
 
-# Subtle gold progress bar beneath the NeoAgent logo
-bar_w = 220;
-bar_h = 4;
-bar_x = Window.GetWidth() / 2 - bar_w / 2;
-bar_y = logo.y + logo.image.GetHeight() + 32;
+# Track bar background
+track.image = Image("bar-bg.png");
+track.sprite = Sprite(track.image);
+track_w = track.image.GetWidth();
+track_x = screen_w / 2 - track_w / 2;
+track_y = logo_y + logo_h + 34;
+track.sprite.SetPosition(track_x, track_y, 10);
 
-bg_img = Image.Text(" ", 0.14, 0.19, 0.16);
-fg_img = Image.Text(" ", 0.88, 0.69, 0.32);
+# Animated gold glider bar
+bar.image = Image("bar-fg.png");
+bar.sprite = Sprite(bar.image);
+bar_w = bar.image.GetWidth();
+bar.sprite.SetPosition(track_x, track_y, 12);
 
-progress = 0;
+tick = 0;
 fun refresh_callback() {
-  progress = (progress + 1) % 100;
+  tick = (tick + 1) % 120;
+  # Smooth back-and-forth easing across the track
+  if (tick < 60) {
+    t = tick / 60.0;
+  } else {
+    t = (120 - tick) / 60.0;
+  }
+  ease = t * t * (3 - 2 * t);
+  bar.sprite.SetX(track_x + (track_w - bar_w) * ease);
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
+# Subtle status caption beneath the bar
 message_sprite = Sprite();
 fun display_message_callback(text) {
   img = Image.Text(text, 0.68, 0.72, 0.65);
   message_sprite.SetImage(img);
-  message_sprite.SetPosition(Window.GetWidth() / 2 - img.GetWidth() / 2, bar_y + 18, 10);
+  message_sprite.SetPosition(screen_w / 2 - img.GetWidth() / 2, track_y + 20, 10);
 }
 Plymouth.SetMessageFunction(display_message_callback);

@@ -181,7 +181,10 @@ mkdir -p \
   "$USER_HOME/.config/gtk-4.0" \
   "$USER_HOME/.config/xfce4/terminal" \
   "$USER_HOME/.themes/NeoLabs/openbox-3" \
-  "$USER_HOME/Workspace"
+  "$USER_HOME/Workspace" \
+  "$USER_HOME/NeoAgent Workspace"
+
+touch "$USER_HOME/.hushlogin"
 
 [ -f "$BRANDING/openbox/rc.xml" ] && cp "$BRANDING/openbox/rc.xml" "$USER_HOME/.config/openbox/rc.xml"
 [ -f "$BRANDING/openbox/autostart" ] && cp "$BRANDING/openbox/autostart" "$USER_HOME/.config/openbox/autostart"
@@ -204,16 +207,28 @@ fi
 
 # Install and activate NeoAgent OS Plymouth boot splash theme
 if [ -d "$BRANDING/plymouth" ]; then
-  mkdir -p /usr/share/plymouth/themes/neoagent-os
+  mkdir -p /usr/share/plymouth/themes/neoagent-os /etc/plymouth
   cp "$BRANDING/plymouth/neoagent-os.plymouth" /usr/share/plymouth/themes/neoagent-os/
   cp "$BRANDING/plymouth/neoagent-os.script" /usr/share/plymouth/themes/neoagent-os/
-  [ -f "$BRANDING/logo.png" ] && cp "$BRANDING/logo.png" /usr/share/plymouth/themes/neoagent-os/logo.png
+  if command -v rsvg-convert >/dev/null 2>&1; then
+    [ -f "$BRANDING/logo.svg" ] && rsvg-convert -w 136 -h 136 "$BRANDING/logo.svg" -o /usr/share/plymouth/themes/neoagent-os/logo.png || true
+    [ -f "$BRANDING/plymouth/bar-bg.svg" ] && rsvg-convert -w 240 -h 5 "$BRANDING/plymouth/bar-bg.svg" -o /usr/share/plymouth/themes/neoagent-os/bar-bg.png || true
+    [ -f "$BRANDING/plymouth/bar-fg.svg" ] && rsvg-convert -w 72 -h 5 "$BRANDING/plymouth/bar-fg.svg" -o /usr/share/plymouth/themes/neoagent-os/bar-fg.png || true
+  elif [ -f "$BRANDING/logo.png" ]; then
+    cp "$BRANDING/logo.png" /usr/share/plymouth/themes/neoagent-os/logo.png
+  fi
+  cat > /etc/plymouth/plymouthd.conf <<'PLYCONF'
+[Daemon]
+Theme=neoagent-os
+ShowDelay=0
+DeviceTimeout=5
+PLYCONF
   update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
     /usr/share/plymouth/themes/neoagent-os/neoagent-os.plymouth 200 || true
   update-alternatives --set default.plymouth \
     /usr/share/plymouth/themes/neoagent-os/neoagent-os.plymouth || true
   if [ -f /etc/default/grub ]; then
-    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"/' /etc/default/grub
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.handoff=7"/' /etc/default/grub
     update-grub || true
   fi
   update-initramfs -u || true
