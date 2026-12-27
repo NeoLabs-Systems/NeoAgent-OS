@@ -327,28 +327,20 @@ func PollAndClaimQR(ctx context.Context, serverURL, challengeID, pollToken strin
 	}, nil
 }
 
-// Login authenticates with username/password (and optional 2FA code) using a
-// persistent cookie jar so the 2FA step carries the pending login cookie.
-func (s *LoginSession) Login(ctx context.Context, serverURL, username, password, totpCode string) (*LoginResult, error) {
+// Verify2FA finishes a two-factor challenge started by an OAuth sign-in using
+// the same LoginSession cookie jar.
+func (s *LoginSession) Verify2FA(ctx context.Context, serverURL, username, totpCode string) (*LoginResult, error) {
 	base, err := normalizeServerURL(serverURL)
 	if err != nil {
 		return nil, err
 	}
-
-	endpoint := base + "/api/auth/login"
-	payload := map[string]string{
-		"username": username,
-		"password": password,
-	}
-	if strings.TrimSpace(totpCode) != "" {
-		endpoint = base + "/api/auth/login/2fa"
-		payload = map[string]string{
-			"code": strings.TrimSpace(totpCode),
-		}
+	code := strings.TrimSpace(totpCode)
+	if code == "" {
+		return nil, fmt.Errorf("2FA code is required")
 	}
 
-	raw, _ := json.Marshal(payload)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	raw, _ := json.Marshal(map[string]string{"code": code})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/auth/login/2fa", bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -370,19 +362,7 @@ func (s *LoginSession) Login(ctx context.Context, serverURL, username, password,
 		if msg == "" {
 			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		}
-		if strings.EqualFold(msg, "Invalid credentials") {
-			msg = "Invalid credentials (if this account signs in via OAuth/SSO or Passkey, use OAuth or QR/App sign-in above)"
-		}
-		return nil, fmt.Errorf("NeoAgent login failed: %s", msg)
-	}
-
-	if req2fa, _ := parsed["requiresTwoFactor"].(bool); req2fa {
-		return &LoginResult{
-			Requires2FA: true,
-			ServerURL:   base,
-			Username:    username,
-			Message:     "Enter your 6-digit 2FA code to finish signing in.",
-		}, nil
+		return nil, fmt.Errorf("2FA verification failed: %s", msg)
 	}
 
 	cookie := extractCookies(resp.Cookies())
@@ -392,7 +372,7 @@ func (s *LoginSession) Login(ctx context.Context, serverURL, username, password,
 		}
 	}
 	if cookie == "" {
-		return nil, fmt.Errorf("login succeeded but server did not return a session cookie")
+		return nil, fmt.Errorf("2FA succeeded but server did not return a session cookie")
 	}
 
 	if u, ok := parsed["user"].(map[string]any); ok {
@@ -402,7 +382,6 @@ func (s *LoginSession) Login(ctx context.Context, serverURL, username, password,
 	}
 
 	return &LoginResult{
-		Requires2FA:   false,
 		SessionCookie: cookie,
 		Username:      username,
 		ServerURL:     base,

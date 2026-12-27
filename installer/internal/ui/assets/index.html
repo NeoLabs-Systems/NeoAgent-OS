@@ -186,9 +186,8 @@
         <label class="field">NeoAgent Server URL (optional)
           <input type="text" id="na_server" placeholder="https://neoagent.example.com">
         </label>
-        <div style="margin-bottom:12px; display:flex; gap:8px">
-          <button type="button" id="btn-check-providers">Load OAuth</button>
-          <button type="button" class="primary" id="btn-qr-start" style="flex:1">Sign In via QR / App</button>
+        <div style="margin-bottom:12px">
+          <button type="button" class="primary" id="btn-qr-start" style="width:100%">Sign In with QR / NeoAgent App</button>
         </div>
       </div>
 
@@ -211,18 +210,6 @@
         </div>
       </div>
       <div id="na-status"></div>
-
-      <details class="fallback">
-        <summary>Or sign in with username, password & 2FA (fallback)</summary>
-        <div class="grid2" style="margin-top:10px">
-          <label class="field">Username<input type="text" id="na_user" placeholder="username"></label>
-          <label class="field">Password<input type="password" id="na_pass" placeholder="never written to ISO"></label>
-        </div>
-        <div class="grid2" style="align-items:end">
-          <label class="field hidden" id="totp-wrap">2FA Code<input type="text" id="na_totp" placeholder="6-digit code"></label>
-          <div style="margin-bottom:12px"><button type="button" id="btn-na-login">Sign In</button></div>
-        </div>
-      </details>
     </section>
 
     <!-- Step 4: Agent Toolbelt -->
@@ -358,39 +345,46 @@ $('btn-open-app').onclick = async () => {
   });
 };
 
-$('btn-check-providers').onclick = async () => {
-  $('na-status').className = '';
-  $('na-status').textContent = 'Checking OAuth providers on server...';
-  const res = await fetch('/api/neoagent/providers', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ server_url: $('na_server').value })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    $('na-status').className = 'status-err';
-    $('na-status').textContent = data.error || 'Could not reach server';
-    return;
-  }
-  $('na_server').value = data.server_url;
+let providerLookupTimer = null;
+async function autoDetectProviders() {
+  const raw = $('na_server').value.trim();
   const wrap = $('oauth-providers');
-  wrap.innerHTML = '';
-  if (!data.providers || !data.providers.length) {
+  if (!raw || raw.length < 4) {
     wrap.classList.add('hidden');
-    $('na-status').className = '';
-    $('na-status').textContent = 'No OAuth providers configured on this server — use QR / App sign-in above.';
+    wrap.innerHTML = '';
     return;
   }
-  data.providers.forEach(p => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'primary';
-    b.textContent = 'Continue with ' + p.label;
-    b.onclick = () => startOAuth(data.server_url, p.id, p.label);
-    wrap.appendChild(b);
-  });
-  wrap.classList.remove('hidden');
-  $('na-status').textContent = '';
-};
+  try {
+    const res = await fetch('/api/neoagent/providers', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ server_url: raw })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.providers || !data.providers.length) {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = '';
+    data.providers.forEach(p => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'primary';
+      b.textContent = 'Continue with ' + p.label;
+      b.onclick = () => startOAuth(data.server_url, p.id, p.label);
+      wrap.appendChild(b);
+    });
+    wrap.classList.remove('hidden');
+  } catch {
+    wrap.classList.add('hidden');
+  }
+}
+
+$('na_server').addEventListener('input', () => {
+  clearTimeout(providerLookupTimer);
+  providerLookupTimer = setTimeout(autoDetectProviders, 500);
+});
+$('na_server').addEventListener('blur', autoDetectProviders);
 
 async function startOAuth(serverUrl, providerId, label) {
   if (oauthTimer) { clearInterval(oauthTimer); oauthTimer = null; }
@@ -437,7 +431,7 @@ async function startOAuth(serverUrl, providerId, label) {
 }
 
 $('btn-oauth-2fa').onclick = async () => {
-  const res = await fetch('/api/neoagent/login', {
+  const res = await fetch('/api/neoagent/2fa', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ server_url: $('na_server').value, username: naUsername, totp_code: $('oauth_totp').value })
   });
@@ -450,38 +444,6 @@ $('btn-oauth-2fa').onclick = async () => {
   naSession = data.session_cookie;
   $('oauth_totp').value = '';
   $('oauth-2fa-box').classList.add('hidden');
-  $('na-status').className = 'status-ok';
-  $('na-status').textContent = '✓ ' + data.message;
-};
-
-$('btn-na-login').onclick = async () => {
-  $('na-status').className = '';
-  $('na-status').textContent = 'Signing in...';
-  const res = await fetch('/api/neoagent/login', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      server_url: $('na_server').value, username: $('na_user').value,
-      password: $('na_pass').value, totp_code: $('na_totp').value
-    })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    $('na-status').className = 'status-err';
-    $('na-status').textContent = data.error || 'Login failed';
-    return;
-  }
-  if (data.requires_2fa) {
-    $('totp-wrap').classList.remove('hidden');
-    $('na_totp').focus();
-    $('na-status').className = 'status-ok';
-    $('na-status').textContent = data.message;
-    return;
-  }
-  naSession = data.session_cookie;
-  naUsername = data.username || $('na_user').value;
-  $('na_server').value = data.server_url;
-  $('na_pass').value = '';
-  $('na_totp').value = '';
   $('na-status').className = 'status-ok';
   $('na-status').textContent = '✓ ' + data.message;
 };
@@ -499,7 +461,7 @@ $('btn-build').onclick = async () => {
     github_user: $('github_user').value, timezone: $('timezone').value, keyboard: $('keyboard').value,
     wifi_ssid: $('wifi_ssid').value, wifi_pass: $('wifi_pass').value, tailscale_authkey: $('tailscale_authkey').value,
     neoagent_channel: $('neoagent_channel').value, neoagent_auto_update: $('neoagent_auto_update').checked,
-    neoagent_server_url: $('na_server').value, neoagent_username: naUsername || $('na_user').value,
+    neoagent_server_url: $('na_server').value, neoagent_username: naUsername,
     neoagent_session: naSession, neoagent_pre_grant: $('neoagent_pre_grant').checked,
     install_browsers: $('install_browsers').checked, install_media_ocr: $('install_media_ocr').checked,
     install_dev_stack: $('install_dev_stack').checked, install_docker: $('install_docker').checked,

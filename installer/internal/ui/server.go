@@ -62,7 +62,7 @@ func (s *Server) Start(ctx context.Context, openWindow bool) error {
 	mux.HandleFunc("/api/neoagent/providers", s.handleAuthProviders)
 	mux.HandleFunc("/api/neoagent/oauth/begin", s.handleOAuthBegin)
 	mux.HandleFunc("/api/neoagent/oauth/poll", s.handleOAuthPoll)
-	mux.HandleFunc("/api/neoagent/login", s.handleNeoAgentLogin)
+	mux.HandleFunc("/api/neoagent/2fa", s.handleNeoAgent2FA)
 	mux.HandleFunc("/api/usb/drives", s.handleUSBDrives)
 	mux.HandleFunc("/api/build", s.handleBuild)
 	mux.HandleFunc("/api/build/events", s.handleBuildEvents)
@@ -252,7 +252,7 @@ func (s *Server) handleOAuthPoll(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-func (s *Server) handleNeoAgentLogin(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleNeoAgent2FA(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -260,7 +260,6 @@ func (s *Server) handleNeoAgentLogin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ServerURL string `json:"server_url"`
 		Username  string `json:"username"`
-		Password  string `json:"password"`
 		TOTPCode  string `json:"totp_code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -269,13 +268,14 @@ func (s *Server) handleNeoAgentLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.Lock()
-	if strings.TrimSpace(req.TOTPCode) == "" || s.loginSession == nil {
-		s.loginSession = neoagent.NewLoginSession()
-	}
 	sess := s.loginSession
 	s.mu.Unlock()
+	if sess == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no active sign-in session"})
+		return
+	}
 
-	res, err := sess.Login(r.Context(), req.ServerURL, req.Username, req.Password, req.TOTPCode)
+	res, err := sess.Verify2FA(r.Context(), req.ServerURL, req.Username, req.TOTPCode)
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
