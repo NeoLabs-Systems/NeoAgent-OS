@@ -105,6 +105,26 @@ jobs:
         if: matrix.goos == 'linux'
         uses: ./.github/actions/setup-webkitgtk
 
+      # The C compiler on the ARM runner's PATH only targets x64.
+      - name: Install the Windows ARM64 compiler
+        if: matrix.goos == 'windows' && matrix.goarch == 'arm64'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          update: false
+          install: mingw-w64-clang-aarch64-clang
+
+      - name: Use the Windows ARM64 compiler
+        if: matrix.goos == 'windows' && matrix.goarch == 'arm64'
+        shell: bash
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          echo "$MSYS2_LOCATION\\clangarm64\\bin" >> "$GITHUB_PATH"
+          echo "CC=clang" >> "$GITHUB_ENV"
+          echo "CXX=clang++" >> "$GITHUB_ENV"
+
       - name: Build native desktop binary
         working-directory: installer
         shell: bash
