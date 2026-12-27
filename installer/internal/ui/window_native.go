@@ -4,10 +4,14 @@ package ui
 
 import (
 	"context"
+	_ "embed"
 	"runtime"
 
 	webview "github.com/webview/webview_go"
 )
+
+//go:embed assets/icon.png
+var appIconPNG []byte
 
 func init() {
 	// Native GUI webviews (macOS Cocoa WKWebView, Linux GTK, Windows WebView2)
@@ -21,6 +25,7 @@ func runNativeWindow(ctx context.Context, url string, onReady func(closeWin func
 	w := webview.New(false)
 	defer w.Destroy()
 
+	applyWindowIcon(appIconPNG)
 	w.SetTitle("NeoLabs OS Installer")
 	w.SetSize(880, 740, webview.HintNone)
 	w.Navigate(url)
