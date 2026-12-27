@@ -15,10 +15,11 @@ type BuildConfig struct {
 	BootMode string `json:"boot_mode"` // "unattended" | "grub_menu"
 
 	// Hardware & weight toggles
-	GPUProfile   string `json:"gpu_profile"`   // "minimal" | "mesa" | "nvidia"
-	InstallAudio bool   `json:"install_audio"`
-	InstallWiFi  bool   `json:"install_wifi_bt"`
-	VirtualVNC   bool   `json:"install_virtual_vnc"`
+	GPUProfile          string `json:"gpu_profile"`   // "minimal" | "mesa" | "nvidia"
+	InstallAudio        bool   `json:"install_audio"`
+	InstallWiFi         bool   `json:"install_wifi_bt"`
+	InstallProxmoxTools bool   `json:"install_proxmox_tools"`
+	VirtualVNC          bool   `json:"install_virtual_vnc"`
 
 	// System & access
 	Hostname         string `json:"hostname"`
@@ -65,10 +66,11 @@ func Default() BuildConfig {
 	return BuildConfig{
 		Arch:               "amd64",
 		BootMode:           "unattended",
-		GPUProfile:         "minimal",
-		InstallAudio:       false,
-		InstallWiFi:        false,
-		VirtualVNC:         false,
+		GPUProfile:          "minimal",
+		InstallAudio:        false,
+		InstallWiFi:         false,
+		InstallProxmoxTools: true,
+		VirtualVNC:          false,
 		Hostname:           "neoagent-os",
 		Username:           "neo",
 		SSHPassword:        pw,
@@ -155,6 +157,7 @@ func (c *BuildConfig) ProfileEnv() string {
 		"GPU_PROFILE=" + q(c.GPUProfile),
 		"INSTALL_AUDIO=" + b(c.InstallAudio),
 		"INSTALL_WIFI_BT=" + b(c.InstallWiFi),
+		"INSTALL_PROXMOX_TOOLS=" + b(c.InstallProxmoxTools),
 		"INSTALL_DOCKER=" + b(c.InstallDocker),
 		"INSTALL_BROWSERS=" + b(c.InstallBrowsers),
 		"INSTALL_MEDIA_OCR=" + b(c.InstallMediaOCR),

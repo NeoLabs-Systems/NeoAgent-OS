@@ -17,6 +17,7 @@ USERNAME="neo"
 GPU_PROFILE="minimal"       # minimal | mesa | nvidia
 INSTALL_AUDIO="0"           # 0 | 1
 INSTALL_WIFI_BT="0"         # 0 | 1
+INSTALL_PROXMOX_TOOLS="1"   # 0 | 1
 INSTALL_DOCKER="0"          # 0 | 1
 INSTALL_BROWSERS="1"        # 0 | 1
 INSTALL_MEDIA_OCR="1"       # 0 | 1
@@ -77,7 +78,7 @@ apt-get install -y --no-install-recommends \
   openbox obconf tint2 rofi dunst picom feh pcmanfm xfce4-terminal \
   papirus-icon-theme fonts-jetbrains-mono fonts-dejavu-core librsvg2-bin \
   libgtk-3-0t64 libkeybinder-3.0-0 libayatana-appindicator3-1 \
-  libgles2 libegl1 libgl1-mesa-dri qemu-guest-agent \
+  libgles2 libegl1 libgl1-mesa-dri \
   polkitd pkexec plymouth plymouth-themes
 
 # Install GitHub CLI (gh)
@@ -116,6 +117,22 @@ fi
 
 if [ "$INSTALL_WIFI_BT" = "1" ]; then
   apt-get install -y --no-install-recommends linux-firmware wpasupplicant bluez || true
+fi
+
+if [ "$INSTALL_PROXMOX_TOOLS" = "1" ]; then
+  echo "Installing Proxmox / KVM guest tools (qemu-guest-agent, spice-vdagent, virtio_balloon)..."
+  apt-get install -y --no-install-recommends qemu-guest-agent spice-vdagent || true
+  cat > /etc/modules-load.d/proxmox-guest.conf <<'MODS'
+# Proxmox / KVM paravirtual guest modules (RAM ballooning, RNG, fw_cfg)
+virtio_balloon
+virtio_rng
+qemu_fw_cfg
+MODS
+  modprobe virtio_balloon 2>/dev/null || true
+  modprobe virtio_rng 2>/dev/null || true
+  systemctl enable --now qemu-guest-agent 2>/dev/null || true
+  systemctl enable --now spice-vdagent 2>/dev/null || true
+  systemctl enable fstrim.timer 2>/dev/null || true
 fi
 
 # 5. Optional toolbelt profiles
@@ -233,8 +250,6 @@ PLYCONF
   fi
   update-initramfs -u || true
 fi
-
-systemctl enable --now qemu-guest-agent 2>/dev/null || true
 
 # Auto-start X11 + Openbox on tty1 login (no display manager / login screen)
 cat > "$USER_HOME/.xinitrc" <<'EOF'

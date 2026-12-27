@@ -27,6 +27,9 @@ func TestProfileEnvEscaping(t *testing.T) {
 	if !strings.Contains(env, "INSTALL_DOCKER=1") {
 		t.Fatalf("missing INSTALL_DOCKER=1 in env:\n%s", env)
 	}
+	if !strings.Contains(env, "INSTALL_PROXMOX_TOOLS=1") {
+		t.Fatalf("expected default INSTALL_PROXMOX_TOOLS=1 in env:\n%s", env)
+	}
 	if !strings.Contains(env, `WIFI_SSID='Neo'\''s Lab'`) {
 		t.Fatalf("single quote not escaped in WIFI_SSID:\n%s", env)
 	}

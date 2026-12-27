@@ -148,8 +148,9 @@
         </select>
       </label>
       <label class="toggle"><input type="checkbox" id="install_audio"><div><strong>Audio Stack (PipeWire)</strong><span>Enable for NeoAgent live voice or media playback. Leave off for ultra-light VMs.</span></div></label>
-      <label class="toggle"><input type="checkbox" id="install_wifi_bt"><div><strong>Wi-Fi & Bluetooth Firmware</strong><span>Include linux-firmware, wpasupplicant, and BlueZ for bare-metal laptops and mini PCs.</span></div></label>
-      <label class="toggle"><input type="checkbox" id="install_virtual_vnc"><div><strong>Extra Virtual Displays (Xvnc + noVNC)</strong><span>Optional browser-accessible VNC & extra virtual screens alongside the main :0 desktop.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_wifi_bt"><div><strong>Wi-Fi &amp; Bluetooth Firmware</strong><span>Include linux-firmware, wpasupplicant, and BlueZ for bare-metal laptops and mini PCs.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_proxmox_tools" checked><div><strong>Proxmox / KVM Guest Tools (QEMU Agent, RAM Ballooning &amp; SPICE)</strong><span>Installs qemu-guest-agent, spice-vdagent (clipboard &amp; display resize), enables virtio_balloon dynamic RAM ballooning, and turns on periodic fstrim.</span></div></label>
+      <label class="toggle"><input type="checkbox" id="install_virtual_vnc"><div><strong>Extra Virtual Displays (Xvnc + noVNC)</strong><span>Optional browser-accessible VNC &amp; extra virtual screens alongside the main :0 desktop.</span></div></label>
     </section>
 
     <!-- Step 2: System & Access -->
@@ -371,6 +372,7 @@ async function loadDefaults() {
   $('ver-badge').textContent = res.version + ' · ' + res.host_os;
   const c = res.config;
   $('arch').value = c.arch;
+  $('install_proxmox_tools').checked = c.install_proxmox_tools !== false;
   $('hostname').value = c.hostname;
   $('username').value = c.username;
   $('ssh_password').value = c.ssh_password;
@@ -582,7 +584,8 @@ $('btn-build').onclick = async () => {
   const payload = {
     arch: $('arch').value, boot_mode: $('boot_mode').value, output_dir: $('output_dir').value,
     gpu_profile: $('gpu_profile').value, install_audio: $('install_audio').checked,
-    install_wifi_bt: $('install_wifi_bt').checked, install_virtual_vnc: $('install_virtual_vnc').checked,
+    install_wifi_bt: $('install_wifi_bt').checked, install_proxmox_tools: $('install_proxmox_tools').checked,
+    install_virtual_vnc: $('install_virtual_vnc').checked,
     hostname: $('hostname').value, username: $('username').value, ssh_password: $('ssh_password').value,
     github_user: $('github_user').value, github_token: ghToken, github_name: ghName, github_email: ghEmail, timezone: $('timezone').value, keyboard: $('keyboard').value,
     wifi_ssid: $('wifi_ssid').value, wifi_pass: $('wifi_pass').value, tailscale_authkey: $('tailscale_authkey').value,

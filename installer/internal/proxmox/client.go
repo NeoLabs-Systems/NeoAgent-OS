@@ -487,6 +487,11 @@ func (c *Client) CreateAndStartVM(ctx context.Context, node, isoStorage, isoFile
 		opts.Bridge = "vmbr0"
 	}
 
+	balloonMin := opts.MemoryMB / 2
+	if balloonMin < 1024 {
+		balloonMin = opts.MemoryMB
+	}
+
 	form := url.Values{
 		"vmid":    {fmt.Sprintf("%d", opts.VMID)},
 		"name":    {opts.Name},
@@ -494,13 +499,14 @@ func (c *Client) CreateAndStartVM(ctx context.Context, node, isoStorage, isoFile
 		"cpu":     {"host"},
 		"cores":   {fmt.Sprintf("%d", opts.Cores)},
 		"memory":  {fmt.Sprintf("%d", opts.MemoryMB)},
+		"balloon": {fmt.Sprintf("%d", balloonMin)},
 		"scsihw":  {"virtio-scsi-pci"},
 		"scsi0":   {fmt.Sprintf("%s:%d,discard=on", opts.ImageStore, opts.DiskGB)},
 		"ide2":    {fmt.Sprintf("%s:iso/%s,media=cdrom", isoStorage, isoFilename)},
 		"boot":    {"order=scsi0;ide2"},
 		"net0":    {fmt.Sprintf("virtio,bridge=%s", opts.Bridge)},
 		"vga":     {"std"},
-		"agent":   {"enabled=1"},
+		"agent":   {"enabled=1,fstrim_cloned_disks=1"},
 		"onboot":  {"1"},
 	}
 
