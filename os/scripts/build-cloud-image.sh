@@ -182,22 +182,18 @@ echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gp
 apt-get update
 apt-get install -y --no-install-recommends gh || true
 
-# Install Google Chrome on amd64 (with zero-setup policies) or Chromium on arm64
-if [ "$ARCH" = "amd64" ]; then
-  curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
-    | gpg --dearmor --yes -o /etc/apt/keyrings/google-chrome.gpg
-  chmod go+r /etc/apt/keyrings/google-chrome.gpg
-  echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
-    > /etc/apt/sources.list.d/google-chrome.list
-  apt-get update
-  apt-get install -y --no-install-recommends google-chrome-stable
-  update-alternatives --set x-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true
-  # Compatibility symlink so tools invoking `chromium` also find Chrome seamlessly
-  ln -sf /usr/bin/google-chrome-stable /usr/local/bin/chromium
-else
-  apt-get install -y --no-install-recommends chromium || \
-    apt-get install -y --no-install-recommends chromium-browser
-fi
+# Install Google Chrome with zero-setup policies. Ubuntu's own chromium package
+# only installs the snap, which this image does without.
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+  | gpg --dearmor --yes -o /etc/apt/keyrings/google-chrome.gpg
+chmod go+r /etc/apt/keyrings/google-chrome.gpg
+echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+  > /etc/apt/sources.list.d/google-chrome.list
+apt-get update
+apt-get install -y --no-install-recommends google-chrome-stable
+update-alternatives --set x-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true
+# Compatibility symlink so tools invoking `chromium` also find Chrome seamlessly
+ln -sf /usr/bin/google-chrome-stable /usr/local/bin/chromium
 
 # Pre-render NeoAgent OS wallpaper SVG -> PNG for crisp zero-overhead rendering
 BRANDING="/usr/share/neoagent-os/branding"

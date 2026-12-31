@@ -45,6 +45,8 @@ jobs:
       - name: Build NeoAgent OS VM qcow2 (${{ matrix.arch }})
         run: |
           chmod +x os/scripts/build-cloud-image.sh
+          # Made here, so it does not belong to root and takes the checksum.
+          mkdir -p dist
           sudo os/scripts/build-cloud-image.sh "${{ matrix.arch }}" "dist/neoagent-os-vm-${{ matrix.arch }}.qcow2"
           sudo chown "$(id -u):$(id -g)" "dist/neoagent-os-vm-${{ matrix.arch }}.qcow2"
 
@@ -124,7 +126,9 @@ jobs:
               dist/vm-manifest.json \
               --clobber
           else
-            gh release create "$TAG" \
+            # The installer downloads its assets from the latest release, which
+            # has to stay the newest installer.
+            gh release create "$TAG" --latest=false \
               dist/neoagent-os-vm-amd64.qcow2 \
               dist/neoagent-os-vm-arm64.qcow2 \
               dist/SHA512SUMS.txt \
