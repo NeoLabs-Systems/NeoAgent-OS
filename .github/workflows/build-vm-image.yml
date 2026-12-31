@@ -114,6 +114,8 @@ jobs:
       - name: Publish rolling vm-latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Nothing is checked out here that names the repository.
+          GH_REPO: ${{ github.repository }}
         run: |
           TAG="vm-latest"
           NOTES="Prebuilt, generic, zero-secrets NeoAgent OS VM images (\`amd64\` and \`arm64\`) for NeoAgent's built-in QEMU Cloud Computer and Proxmox/KVM.\n\nRevision: \`${{ steps.meta.outputs.revision }}\`\n\nNo user accounts, passwords, SSH keys, or NeoAgent logins are baked into these images — per-instance configuration is injected on first boot via cloud-init."
